@@ -76,7 +76,9 @@ Without an extra, only the core is installed: enough for a server that simulates
 Keep the quotes around `".[playground]"` in PowerShell. Tested with Python 3.10; Mayavi and VTK may have no wheel
 for the newest Python versions.
 
-If a command says a package is missing, it names the extra to install. Known problems:
+`swac check` reports what this computer is ready for (the packages of each command, SMART-G, the GPU and CUDA
+compiler, the downloaded data) and what to install; `swac check --for playground simulate` exits with 1 unless
+those are ready. If a command says a package is missing, it names the extra to install. Known problems:
 
 - `'QSignalMapper' object has no attribute 'mapped'`: the playground ran on PyQt6. It needs PyQt5, which
   `.[playground]` installs and `swac playground` selects itself.

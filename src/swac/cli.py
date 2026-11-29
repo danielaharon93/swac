@@ -6,6 +6,7 @@
                                                   process raw results into images, without a window
     swac process-gui [raw.npy]                    process raw results in a window
     swac auxdata [--data-type all]                download SMART-G's auxiliary data
+    swac check [--for PART ...]                   check the setup and say what to install
 
 See docs/SWAC_PIPELINES.pdf.
 """
@@ -78,6 +79,12 @@ def _process_gui(args) -> int:
     return run_window(str(args.raw) if args.raw else None)
 
 
+def _check(args) -> int:
+    from swac.check import check
+
+    return check(args.parts)
+
+
 def _auxdata(args) -> int:
     from swac import base, paths
 
@@ -116,6 +123,11 @@ def main(argv: list[str] | None = None) -> int:
     p = commands.add_parser("process-gui", help="process raw results in a window")
     p.add_argument("raw", nargs="?", type=Path, help="a raw result (<name>.npy) to open")
     p.set_defaults(run=_process_gui)
+
+    p = commands.add_parser("check", help="check this computer's setup and say what to install")
+    p.add_argument("--for", dest="parts", nargs="+", choices=["process", "process-gui", "playground", "simulate"],
+                   help="exit with 1 unless these parts are ready (default: only the core packages)")
+    p.set_defaults(run=_check)
 
     p = commands.add_parser("auxdata", help="download SMART-G's auxiliary data")
     p.add_argument("--data-type", default="all", help="what to download (SMART-G's data types; default: all)")
