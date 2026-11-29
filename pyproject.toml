@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "swac"
+version = "0.1.0"
+description = "SWaC: a SMART-G wrapper for CloudCT - define a scene, simulate it with SMART-G on BOMEX clouds, and process the results into images"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=2.0",
+    "requests>=2.30",
+    "pillow>=10.0",
+    "matplotlib>=3.8",
+    "xarray>=2024.1",
+    "netCDF4>=1.6",
+    "skyfield>=1.48",
+    # SMART-G itself (radiative transfer on an NVIDIA GPU with CUDA) is not on PyPI: install it separately,
+    # see https://github.com/hygeos/smartg. It is needed by `swac simulate` and the playground's Render
+    # button, not by the processing.
+]
+
+[project.optional-dependencies]
+# The two windows: the playground (Mayavi / Traits) and the processing window (PyQt6).
+gui = [
+    "mayavi>=4.8",
+    "traits>=6.4",
+    "traitsui>=8.0",
+    "pyface>=8.0",
+    "vtk>=9.3",
+    "PyQt6>=6.6",
+]
+
+[project.scripts]
+swac = "swac.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+swac = ["data/*/*.csv", "data/*/*.md"]

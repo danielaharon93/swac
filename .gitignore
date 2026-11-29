@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.venv/
+
+# IDE / tool config
+.idea/
+.vscode/
+.claude/
+
+# What the programs write in the folder they run from
+runs/
+processed/
+playground_images/

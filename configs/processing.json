@@ -1,0 +1,43 @@
+{
+  "quantity": "reflectance",
+  "spectral": "saved",
+  "centres_nm": [
+    460.0,
+    540.0,
+    610.0
+  ],
+  "fwhm_nm": [
+    70.0,
+    80.0,
+    90.0
+  ],
+  "response_csv": "",
+  "sza_deg": 0.0,
+  "responsivity": 18.3,
+  "exposure_s": 1.0,
+  "white_balance": "none",
+  "gains": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "normalisation": "none",
+  "percentile": 99.5,
+  "normalise_over": "run",
+  "gain": 1.0,
+  "saturation": 1.0,
+  "highlights": "clip",
+  "tone": "gamma",
+  "gamma": 1.8,
+  "view": "colour",
+  "map": "image",
+  "pol_channel": "green",
+  "dolp_max_pct": 0.0,
+  "plot": "spectrum",
+  "save": {
+    "png": true,
+    "linear": true,
+    "dolp": true,
+    "aolp": false
+  }
+}

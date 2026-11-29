@@ -1,0 +1,85 @@
+# SWaC — SMART-G Wrapper for CloudCT
+
+SWaC simulates what a CloudCT satellite camera sees: a scene defined in a window, rendered with the
+[SMART-G](https://github.com/hygeos/smartg) Monte Carlo radiative-transfer code on BOMEX cloud fields, and
+processed into images. It is an independent wrapper around SMART-G, not part of SMART-G or of the CloudCT
+mission's own software.
+
+The full guide is [docs/SWAC_PIPELINES.pdf](docs/SWAC_PIPELINES.pdf).
+
+## The three steps
+
+| Step | Where | Command | Writes |
+|---|---|---|---|
+| 1. Define the scenario and the processing | your computer | `swac playground` | `scenario.json`, `processing.json` |
+| 2. Simulate every chosen BOMEX cloud | a GPU server | `swac simulate scenario.json` | `runs/<run>/`: the raw results |
+| 3a. Process in a window | your computer | `swac process-gui` | `processed/<run>/`: images |
+| 3b. Process without a window | the server | `swac process processing.json --input runs/<run>` | `processed/<run>/`: images |
+
+### 1. Define
+
+```
+swac playground                    # a new scenario, the satellite at the current time
+swac playground scenario.json      # open a saved one
+```
+
+The tabs set the satellite's view, the sun, the image, the cloud and sea, the atmosphere and the pointing
+error. With the BOMEX cloud, **BOMEX clouds** chooses one file, several files of one folder, or every file of a
+folder that matches a pattern; the **Preview cloud** is the one the window's own **Render** button uses (to
+check a scenario on this computer, when it has a GPU). The two **Process** tabs hold the processing settings.
+The **Scenario** tab saves `scenario.json` and `processing.json`, and shows the commands for the server.
+
+### 2. Simulate
+
+```
+swac simulate scenario.json --output runs/my_run --bomex-dir /data/bomex
+```
+
+For each chosen cloud it builds the cloud file (kept in a cache and reused) and renders the scenario on it.
+`--bomex-dir` replaces the scenario's BOMEX folder with this machine's. A file without the droplet spectrum
+`FNCD` is skipped; a cloud that fails does not stop the others. The run folder holds a copy of the scenario,
+`run_log.txt`, and one folder per cloud with its raw results (`<name>.npy`, `<name>_stokes.npy`,
+`<name>_radiance.json`, ...). Started again, a run skips the clouds already done (`--overwrite` renders them
+again). `--clouds-only` only builds the cloud files (no GPU needed).
+
+### 3. Process
+
+In a window: `swac process-gui [<name>.npy]`. Open a raw result, change the settings and watch the image;
+**Save settings...** writes a `processing.json`, **Load settings...** reads one, and **Process many...** applies
+the settings to a whole run folder (with its subfolders) or to chosen files.
+
+Without a window:
+
+```
+swac process processing.json --input runs/my_run --output processed/my_run
+```
+
+Both use the same code, so the same settings give the same images. Each raw result's own sun zenith is used.
+With normalisation on, `"normalise_over": "run"` scales all the images of a run alike (so they can be
+compared), `"image"` each on its own. `"save"` chooses the outputs: the image (PNG), its linear values
+(`.npy`), the DoLP and AoLP maps (PNG). The output folder keeps the run's subfolders and gets a copy of the
+settings and `process_log.txt`.
+
+## Installing
+
+SMART-G needs an NVIDIA GPU with CUDA and is installed separately (it is not on PyPI); see its page. Then, in
+the same Python environment:
+
+```
+pip install -e ".[gui]"     # the two windows too; without [gui] for a server that only simulates and processes
+swac auxdata                # SMART-G's auxiliary data (about 0.5 GB), once
+```
+
+What SWaC downloads or builds is kept in `~/.swac` (or `$SWAC_HOME`): the satellite's orbital elements, the
+Earth texture of the 3D view, the cloud files built from BOMEX, and SMART-G's auxiliary data unless
+`$SMARTG_DIR_AUXDATA` points elsewhere.
+
+Example settings files are in [configs/](configs/).
+
+## What else is in here
+
+- `docs/`: this guide (`SWAC_PIPELINES.pdf`), the playground's manual and the processing window's guide. The
+  last two were written for the scripts SWaC grew out of and still name them (`smartg_playground.py`,
+  `process_reflectance_gui.py`); the windows are the same.
+- `src/swac/data/`: the CloudCT camera's spectral response, the MODIS Terra and Aqua responses, and measured sea
+  spectra (MOBY, NOMAD), each with its source.
