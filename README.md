@@ -64,20 +64,33 @@ settings and `process_log.txt`.
 
 ## Installing
 
-SMART-G needs an NVIDIA GPU with CUDA and is installed separately (it is not on PyPI); see its page. Then, in
-the same Python environment:
+`swac simulate` and the playground's Render button need [SMART-G](https://github.com/hygeos/smartg), which needs
+an NVIDIA GPU (Pascal, 10xx series, or newer) with its driver and the CUDA toolkit, and **Python 3.11 or newer**
+(SMART-G supports 3.11 to 3.14). Processing and the windows need no GPU. In a Python environment of its own:
 
 ```
-python -m venv .venv                  # recommended: a Python 3.10 - 3.12 environment of its own
+python -m venv .venv                  # Python 3.11 or 3.12 recommended (see the note below)
 .venv\Scripts\Activate.ps1            # Windows PowerShell (Linux/macOS: source .venv/bin/activate)
 pip install -e ".[gui]"               # SWaC with both windows, the playground and the processing window
+pip install smartg                    # SMART-G (with pycuda); only on the computer that simulates
 swac auxdata                          # SMART-G's auxiliary data (about 0.5 GB), once
+swac check --for playground simulate  # checks that it all worked
 ```
 
 To install only one window, name it instead of `gui`: `pip install -e ".[playground]"` or
 `pip install -e ".[processing]"`. Without an extra, only the core is installed: enough for a server that
-simulates and processes without windows. Keep the quotes around the extra in PowerShell. Tested with Python 3.10; Mayavi and VTK may have no wheel
-for the newest Python versions.
+simulates and processes without windows. Keep the quotes around the extra in PowerShell.
+
+SMART-G also has these installs, described on [its page](https://github.com/hygeos/smartg): `conda install -c
+conda-forge smartg`, or a clone of its repository for development (with pixi or conda). Its first simulation
+compiles a CUDA kernel, so the CUDA toolkit has to be installed (its page links NVIDIA's driver guide;
+`conda install nvidia::cuda` is its alternative). SMART-G's own instructions do not cover Windows (its pixi
+setup lists Linux only); SWaC looks for Visual Studio 2022's compiler there, and `swac check` shows whether
+`nvcc` is found.
+
+Python version: SWaC's own packages were tested on Python 3.10, and Mayavi and VTK may have no wheel for the
+newest versions, but SMART-G needs 3.11 or newer. Use 3.11 or 3.12 if the same environment must run both; with
+Python 3.10 you can still define scenarios and process results, only not simulate.
 
 `swac check` reports what this computer is ready for (the packages of each command, SMART-G, the GPU and CUDA
 compiler, the downloaded data) and what to install; `swac check --for playground simulate` exits with 1 unless
