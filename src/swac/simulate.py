@@ -53,6 +53,11 @@ def _scenario_settings(path: Path) -> dict:
     return data
 
 
+def _has_finished_render(output: Path) -> bool:
+    """True when the run folder holds at least one finished render (a DONE_MARKER, here or in a cloud's folder)."""
+    return (output / DONE_MARKER).exists() or any(output.glob(f"*/{DONE_MARKER}"))
+
+
 def simulate(
     scenario_path: str | Path,
     output: str | Path | None = None,
@@ -72,9 +77,11 @@ def simulate(
     output = Path(output).expanduser() if output else default_output(scenario_path)
     output.mkdir(parents=True, exist_ok=True)
 
-    # the run folder belongs to one scenario: refuse to mix the results of two
+    # the run folder belongs to one scenario: refuse to mix the results of two. A folder with no finished
+    # render (a run that stopped before producing anything) holds nothing to mix, so it is simply reused.
     copy = output / SCENARIO_COPY
-    if copy.exists() and _scenario_settings(copy) != _scenario_settings(scenario_path) and not overwrite:
+    if (copy.exists() and _has_finished_render(output)
+            and _scenario_settings(copy) != _scenario_settings(scenario_path) and not overwrite):
         print(f"{output} holds a run of a different scenario ({copy} differs from {scenario_path}). "
               "Choose another --output, or --overwrite to render this scenario there.")
         return 2
