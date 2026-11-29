@@ -68,12 +68,13 @@ the same Python environment:
 ```
 python -m venv .venv                  # recommended: a Python 3.10 - 3.12 environment of its own
 .venv\Scripts\Activate.ps1            # Windows PowerShell (Linux/macOS: source .venv/bin/activate)
-pip install -e ".[playground]"        # + the playground;  ".[processing]" for the processing window; ".[gui]" for both
+pip install -e ".[gui]"               # SWaC with both windows, the playground and the processing window
 swac auxdata                          # SMART-G's auxiliary data (about 0.5 GB), once
 ```
 
-Without an extra, only the core is installed: enough for a server that simulates and processes without windows.
-Keep the quotes around `".[playground]"` in PowerShell. Tested with Python 3.10; Mayavi and VTK may have no wheel
+To install only one window, name it instead of `gui`: `pip install -e ".[playground]"` or
+`pip install -e ".[processing]"`. Without an extra, only the core is installed: enough for a server that
+simulates and processes without windows. Keep the quotes around the extra in PowerShell. Tested with Python 3.10; Mayavi and VTK may have no wheel
 for the newest Python versions.
 
 `swac check` reports what this computer is ready for (the packages of each command, SMART-G, the GPU and CUDA
