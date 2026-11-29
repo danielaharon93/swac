@@ -66,9 +66,23 @@ SMART-G needs an NVIDIA GPU with CUDA and is installed separately (it is not on 
 the same Python environment:
 
 ```
-pip install -e ".[gui]"     # the two windows too; without [gui] for a server that only simulates and processes
-swac auxdata                # SMART-G's auxiliary data (about 0.5 GB), once
+python -m venv .venv                  # recommended: a Python 3.10 - 3.12 environment of its own
+.venv\Scripts\Activate.ps1            # Windows PowerShell (Linux/macOS: source .venv/bin/activate)
+pip install -e ".[playground]"        # + the playground;  ".[processing]" for the processing window; ".[gui]" for both
+swac auxdata                          # SMART-G's auxiliary data (about 0.5 GB), once
 ```
+
+Without an extra, only the core is installed: enough for a server that simulates and processes without windows.
+Keep the quotes around `".[playground]"` in PowerShell. Tested with Python 3.10; Mayavi and VTK may have no wheel
+for the newest Python versions.
+
+If a command says a package is missing, it names the extra to install. Known problems:
+
+- `'QSignalMapper' object has no attribute 'mapped'`: the playground ran on PyQt6. It needs PyQt5, which
+  `.[playground]` installs and `swac playground` selects itself.
+- `Could not get the Earth texture`: this computer cannot reach NASA's server (a firewall, proxy or VPN). Only
+  the 3D view's look is affected. Set `HTTPS_PROXY`, retry elsewhere, or save a world map there yourself, mirrored
+  left-right (`ImageOps.mirror`) as `~/.swac/earth_texture.jpg`.
 
 What SWaC downloads or builds is kept in `~/.swac` (or `$SWAC_HOME`): the satellite's orbital elements, the
 Earth texture of the 3D view, the cloud files built from BOMEX, and SMART-G's auxiliary data unless

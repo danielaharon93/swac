@@ -22,14 +22,23 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# The two windows: the playground (Mayavi / Traits) and the processing window (PyQt6).
-gui = [
+# The playground (Mayavi / Traits). It needs Qt 5: pyface and traitsui still use QSignalMapper.mapped, which
+# Qt 6 removed, so with PyQt6 it fails with "'QSignalMapper' object has no attribute 'mapped'".
+playground = [
     "mayavi>=4.8",
     "traits>=6.4",
     "traitsui>=8.0",
     "pyface>=8.0",
     "vtk>=9.3",
+    "PyQt5>=5.15",
+]
+# The processing window (PyQt6).
+processing = [
     "PyQt6>=6.6",
+]
+# Both windows. `swac playground` selects PyQt5 itself, so the two Qt versions can share an environment.
+gui = [
+    "swac[playground,processing]",
 ]
 
 [project.scripts]

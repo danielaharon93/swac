@@ -35,12 +35,14 @@ def ensure_earth_texture(path: Path = EARTH_TEXTURE_PATH) -> Path | None:
         return path
 
     try:
-        response = requests.get(EARTH_TEXTURE_URL, timeout=15)
+        response = requests.get(EARTH_TEXTURE_URL, timeout=(5, 30))
         response.raise_for_status()
         mirrored = ImageOps.mirror(Image.open(BytesIO(response.content)))
         mirrored.save(path, format="JPEG", quality=90)
-    except requests.RequestException as exc:
-        print(f"Could not download Earth texture ({exc}); using plain sphere.", file=sys.stderr)
+    except (requests.RequestException, OSError) as exc:
+        print(f"Could not get the Earth texture ({type(exc).__name__}); the 3D view uses a plain sphere "
+              f"(only its look; the simulation is not affected). To add it, save a mirrored 2:1 world map as "
+              f"{path} (see the README).", file=sys.stderr)
         return None
 
     return path

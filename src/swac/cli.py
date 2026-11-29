@@ -11,11 +11,28 @@ See docs/SWAC_PIPELINES.pdf.
 """
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
 
+def _missing(window: str, extra: str, module: str, exc: ImportError) -> int:
+    print(f"Cannot open the {window}: {module} is not installed ({exc}).\n"
+          f"Install what it needs with:  pip install -e \".[{extra}]\"\n"
+          f"(see 'Installing' in the README).", file=sys.stderr)
+    return 2
+
+
 def _playground(args) -> int:
+    # The playground is built on pyface/traitsui, which still call QSignalMapper.mapped, removed from Qt 6: it
+    # needs PyQt5. Choose it explicitly, so that PyQt6 (the processing window's) installed beside it is not picked.
+    os.environ.setdefault("ETS_TOOLKIT", "qt")
+    os.environ.setdefault("QT_API", "pyqt5")
+    try:
+        import PyQt5  # noqa: F401
+        import mayavi  # noqa: F401
+    except ImportError as exc:
+        return _missing("playground", "playground", exc.name or "a GUI package", exc)
     from swac.gui.playground import run_playground
 
     run_playground(args.scenario)
@@ -52,6 +69,10 @@ def _process(args) -> int:
 
 
 def _process_gui(args) -> int:
+    try:
+        import PyQt6  # noqa: F401
+    except ImportError as exc:
+        return _missing("processing window", "processing", "PyQt6", exc)
     from swac.gui.processing_window import run_window
 
     return run_window(str(args.raw) if args.raw else None)
