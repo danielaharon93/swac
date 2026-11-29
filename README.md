@@ -32,11 +32,13 @@ The **Scenario** tab saves `scenario.json` and `processing.json`, and shows the 
 ### 2. Simulate
 
 ```
-swac simulate scenario.json --output runs/my_run --bomex-dir /data/bomex
+swac simulate scenario.json
 ```
 
-For each chosen cloud it builds the cloud file (kept in a cache and reused) and renders the scenario on it.
-`--bomex-dir` replaces the scenario's BOMEX folder with this machine's. A file without the droplet spectrum
+For each chosen cloud it builds the cloud file (kept in a cache and reused) and renders the scenario on it. The
+scenario names the BOMEX folder, and the results go to `runs/<the scenario file's name>` (`--output` chooses
+another run folder). If the BOMEX files are elsewhere on this machine, `--bomex-dir /data/bomex` replaces the
+scenario's folder. A file without the droplet spectrum
 `FNCD` is skipped; a cloud that fails does not stop the others. The run folder holds a copy of the scenario,
 `run_log.txt`, and one folder per cloud with its raw results (`<name>.npy`, `<name>_stokes.npy`,
 `<name>_radiance.json`, ...). Started again, a run skips the clouds already done (`--overwrite` renders them
