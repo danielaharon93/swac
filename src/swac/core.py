@@ -16,6 +16,8 @@ imports Mayavi/Traits - installed, but no display is needed to import them
 import functools
 import hashlib
 import json
+import os
+import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime, timezone
@@ -63,6 +65,14 @@ FORMATION_MODE = "Formation (frozen)"
 MODES = (SINGLE_MODE, FORMATION_MODE)
 
 CONFIG_VERSION = 1
+
+# The settings that are file or folder paths. A scenario saved on Windows has backslashes in them, which Linux
+# does not read as separators; forward slashes are read by both (Windows accepts them too).
+PATH_SETTINGS = ("bomex_folder", "bomex_netcdf", "sea_spectrum_file")
+
+
+def portable_path(text: str) -> str:
+    return text.replace("\\", "/")
 
 # Surface under the cloud field: SMART-G's flat Lambertian ground (the
 # original behaviour), or a wind-roughened sea reflecting by the Cox-Munk
@@ -1707,6 +1717,8 @@ class PlaygroundConfig:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         data = {"version": CONFIG_VERSION, **asdict(self)}
+        for name in PATH_SETTINGS:  # forward slashes: they work on Windows too, and on the server
+            data[name] = portable_path(data[name])
         path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
     @classmethod
@@ -1725,6 +1737,9 @@ class PlaygroundConfig:
         missing = [name for name in ("tle", "time_utc") if name not in data]
         if missing:
             raise ValueError(f"config is missing required setting(s): {', '.join(missing)}")
+        for name in PATH_SETTINGS:  # a scenario saved on Windows (older ones) has backslashes
+            if isinstance(data.get(name), str):
+                data[name] = portable_path(data[name])
         config = cls(**data)
         config.validate(require_dataset)
         return config
@@ -1746,7 +1761,10 @@ def bomex_datasets(config: PlaygroundConfig, bomex_dir: str | Path | None = None
     if config.bomex_selection == BOMEX_FOLDER:
         where = need_folder()
         if not where.is_dir():
-            raise ValueError(f"the BOMEX folder {where} does not exist")
+            hint = ""
+            if os.name != "nt" and re.match(r"^([A-Za-z]:|//)", str(where)):  # a Windows drive or network path
+                hint = " (it is a Windows path: give this machine's folder with --bomex-dir)"
+            raise ValueError(f"the BOMEX folder {where} does not exist{hint}")
         return sorted(p for p in where.glob(config.bomex_pattern) if p.is_file())
     if config.bomex_selection == BOMEX_SEVERAL_FILES:
         if not config.bomex_files:
