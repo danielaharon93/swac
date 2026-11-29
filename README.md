@@ -72,7 +72,7 @@ an NVIDIA GPU (Pascal, 10xx series, or newer) with its driver and the CUDA toolk
 python -m venv .venv                  # Python 3.11 or 3.12 recommended (see the note below)
 .venv\Scripts\Activate.ps1            # Windows PowerShell (Linux/macOS: source .venv/bin/activate)
 pip install -e ".[gui]"               # SWaC with both windows, the playground and the processing window
-pip install smartg                    # SMART-G (with pycuda); only on the computer that simulates
+pip install smartg                    # SMART-G (with pycuda); only on the computer that simulates (version: see below)
 swac auxdata                          # SMART-G's auxiliary data (about 0.5 GB), once
 swac check --for playground simulate  # checks that it all worked
 ```
@@ -80,6 +80,11 @@ swac check --for playground simulate  # checks that it all worked
 To install only one window, name it instead of `gui`: `pip install -e ".[playground]"` or
 `pip install -e ".[processing]"`. Without an extra, only the core is installed: enough for a server that
 simulates and processes without windows. Keep the quotes around the extra in PowerShell.
+
+SWaC needs a SMART-G that has the module `smartg.cdf` (SMART-G 2.0.6, its `master` branch, has it; an older
+install fails with `No module named 'smartg.cdf'`; `swac check` tests for it). If `pip install smartg` gives an older
+one, install from a clone: `git clone https://github.com/hygeos/smartg.git`, then `pip install -e smartg`. The
+auxiliary data of `swac auxdata` is only data files and does not update SMART-G itself.
 
 SMART-G also has these installs, described on [its page](https://github.com/hygeos/smartg): `conda install -c
 conda-forge smartg`, or a clone of its repository for development (with pixi or conda). Its first simulation

@@ -18,7 +18,8 @@ CORE = [("numpy", "numpy"), ("requests", "requests"), ("PIL", "pillow"), ("matpl
 PLAYGROUND = [("PyQt5", "PyQt5"), ("mayavi", "mayavi"), ("traits", "traits"), ("traitsui", "traitsui"),
               ("pyface", "pyface"), ("vtk", "vtk")]
 PROCESSING = [("PyQt6", "PyQt6")]
-SIMULATE = [("smartg", "SMART-G (not on PyPI: https://github.com/hygeos/smartg)"), ("pycuda", "pycuda")]
+SIMULATE = [("smartg", "SMART-G (https://github.com/hygeos/smartg)"), ("pycuda", "pycuda"),
+            ("smartg.cdf", "a newer SMART-G: this one has no smartg.cdf (install it from SMART-G's master branch)")]
 
 PARTS = {
     "process": ("swac process (no window)", [CORE], "pip install -e ."),
@@ -36,8 +37,17 @@ def _version(name: str) -> str:
         return ""
 
 
+def _found(module: str) -> bool:
+    try:
+        return importlib.util.find_spec(module) is not None
+    except ImportError:  # a submodule of a package that is not installed (or cannot be imported)
+        return False
+
+
 def _missing(packages) -> list[str]:
-    return [pip for module, pip in packages if importlib.util.find_spec(module) is None]
+    """What of `packages` is not installed. A submodule (smartg.cdf) is only reported when its package is there."""
+    return [pip for module, pip in packages
+            if not _found(module) and ("." not in module or _found(module.split(".")[0]))]
 
 
 def _gpu() -> str | None:
