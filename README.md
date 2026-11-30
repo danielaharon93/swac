@@ -88,13 +88,17 @@ ready-made packages for some of what SMART-G needs (such as pycuda), and then pi
 ```
 source .venv/bin/activate             # Linux/macOS; Windows PowerShell: .venv\Scripts\Activate.ps1
 python --version                      # must say 3.11 or newer
-pip install -e ".[gui]"               # SWaC with both windows (on a server without windows: pip install -e .)
-pip install "smartg>=2.0.6"           # SMART-G (with pycuda); only on the computer that simulates
+uv pip install -e .                   # SWaC without windows: for a server (the dot is the folder; do not leave it out)
+uv pip install -e ".[gui]"            # instead, on a computer with the playground and the processing window
+uv pip install "smartg>=2.0.6"        # SMART-G (with pycuda); only on the computer that simulates
 swac auxdata                          # SMART-G's auxiliary data (about 0.5 GB), once
 swac check --for playground simulate  # checks that it all worked
 ```
 
-If `pip` is not found in an environment made by `uv`, use `uv pip install ...` instead of `pip install ...`.
+Use `uv pip`, not plain `pip`, in an environment made by `uv`: it has no `pip` of its own, so a plain `pip` is the
+system's, for the old Python, and installs there (then pip says that no `smartg` 2.x matches). If you made the
+environment another way (conda, `python -m venv`), plain `pip install` is right. `which swac` should print a path
+inside `.venv`.
 
 To install only one window, name it instead of `gui`: `pip install -e ".[playground]"` or
 `pip install -e ".[processing]"`. Without an extra, only the core is installed: enough for a server that
