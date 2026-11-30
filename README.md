@@ -69,29 +69,32 @@ an NVIDIA GPU (Pascal, 10xx series, or newer) with its driver and the CUDA toolk
 (SMART-G supports 3.11 to 3.14). Processing and the windows need no GPU.
 
 **1. Get Python 3.11 or newer first.** Check with `python --version`. On Python 3.10 or older, `pip install smartg`
-does not fail: it quietly installs SMART-G 1.2.0, which SWaC cannot use. If the computer has an older Python only,
-make an environment with a newer one (any one of these):
+does not fail: it quietly installs SMART-G 1.2.0, which SWaC cannot use. The easiest way to a newer Python, with no
+administrator rights, is [uv](https://docs.astral.sh/uv/): it downloads the Python itself and makes the environment.
 
 ```
-conda create -n swac python=3.12 && conda activate swac     # conda: Python and the environment in one step
-py -3.12 -m venv .venv                                       # Windows, with Python 3.12 installed
-python3.12 -m venv .venv                                     # Linux/macOS, with python3.12 installed
+curl -LsSf https://astral.sh/uv/install.sh | sh                   # Linux/macOS: installs uv, once (then open a new terminal)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"   # Windows PowerShell instead
+uv venv --python 3.12 .venv                                       # an environment with Python 3.12, in the folder .venv
 ```
 
-(The first one also makes the environment, so skip the `venv` line below.) A Python 3.12 can be installed from
-python.org, with the system's package manager or with conda.
+Any Python from 3.11 to 3.14 satisfies SMART-G; 3.12 is a safe middle choice, because the newest versions may lack
+ready-made packages for some of what SMART-G needs (such as pycuda), and then pip tries to build them. Other ways: conda
+(`conda create -n swac python=3.12`), or Python 3.11+ from python.org or the system's package manager (on Ubuntu,
+`python3.12` and `python3.12-venv` from the deadsnakes package source).
 
 **2. Install, in that environment:**
 
 ```
-python -m venv .venv                  # only if you did not make an environment above; same Python as step 1
-.venv\Scripts\Activate.ps1            # Windows PowerShell (Linux/macOS: source .venv/bin/activate)
+source .venv/bin/activate             # Linux/macOS; Windows PowerShell: .venv\Scripts\Activate.ps1
 python --version                      # must say 3.11 or newer
-pip install -e ".[gui]"               # SWaC with both windows, the playground and the processing window
+pip install -e ".[gui]"               # SWaC with both windows (on a server without windows: pip install -e .)
 pip install "smartg>=2.0.6"           # SMART-G (with pycuda); only on the computer that simulates
 swac auxdata                          # SMART-G's auxiliary data (about 0.5 GB), once
 swac check --for playground simulate  # checks that it all worked
 ```
+
+If `pip` is not found in an environment made by `uv`, use `uv pip install ...` instead of `pip install ...`.
 
 To install only one window, name it instead of `gui`: `pip install -e ".[playground]"` or
 `pip install -e ".[processing]"`. Without an extra, only the core is installed: enough for a server that
