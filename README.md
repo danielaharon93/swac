@@ -66,13 +66,29 @@ settings and `process_log.txt`.
 
 `swac simulate` and the playground's Render button need [SMART-G](https://github.com/hygeos/smartg), which needs
 an NVIDIA GPU (Pascal, 10xx series, or newer) with its driver and the CUDA toolkit, and **Python 3.11 or newer**
-(SMART-G supports 3.11 to 3.14). Processing and the windows need no GPU. In a Python environment of its own:
+(SMART-G supports 3.11 to 3.14). Processing and the windows need no GPU.
+
+**1. Get Python 3.11 or newer first.** Check with `python --version`. On Python 3.10 or older, `pip install smartg`
+does not fail: it quietly installs SMART-G 1.2.0, which SWaC cannot use. If the computer has an older Python only,
+make an environment with a newer one (any one of these):
 
 ```
-python -m venv .venv                  # Python 3.11 or 3.12 recommended (see the note below)
+conda create -n swac python=3.12 && conda activate swac     # conda: Python and the environment in one step
+py -3.12 -m venv .venv                                       # Windows, with Python 3.12 installed
+python3.12 -m venv .venv                                     # Linux/macOS, with python3.12 installed
+```
+
+(The first one also makes the environment, so skip the `venv` line below.) A Python 3.12 can be installed from
+python.org, with the system's package manager or with conda.
+
+**2. Install, in that environment:**
+
+```
+python -m venv .venv                  # only if you did not make an environment above; same Python as step 1
 .venv\Scripts\Activate.ps1            # Windows PowerShell (Linux/macOS: source .venv/bin/activate)
+python --version                      # must say 3.11 or newer
 pip install -e ".[gui]"               # SWaC with both windows, the playground and the processing window
-pip install smartg                    # SMART-G (with pycuda); only on the computer that simulates (version: see below)
+pip install "smartg>=2.0.6"           # SMART-G (with pycuda); only on the computer that simulates
 swac auxdata                          # SMART-G's auxiliary data (about 0.5 GB), once
 swac check --for playground simulate  # checks that it all worked
 ```
@@ -80,6 +96,9 @@ swac check --for playground simulate  # checks that it all worked
 To install only one window, name it instead of `gui`: `pip install -e ".[playground]"` or
 `pip install -e ".[processing]"`. Without an extra, only the core is installed: enough for a server that
 simulates and processes without windows. Keep the quotes around the extra in PowerShell.
+
+`pip show smartg` must say 2.x. With the version named as above, pip stops with "No matching distribution" on
+a Python that is too old, instead of installing 1.2.0.
 
 SWaC needs a SMART-G that has the module `smartg.cdf` (SMART-G 2.0.6, its `master` branch, has it; an older
 install fails with `No module named 'smartg.cdf'`; `swac check` tests for it). If `pip install smartg` gives an older
@@ -94,8 +113,8 @@ setup lists Linux only); SWaC looks for Visual Studio 2022's compiler there, and
 `nvcc` is found.
 
 Python version: SWaC's own packages were tested on Python 3.10, and Mayavi and VTK may have no wheel for the
-newest versions, but SMART-G needs 3.11 or newer. Use 3.11 or 3.12 if the same environment must run both; with
-Python 3.10 you can still define scenarios and process results, only not simulate.
+newest versions, so a 3.11 or 3.12 is the safest choice for the whole install. With Python 3.10 you can still define
+scenarios and process results, only not simulate.
 
 `swac check` reports what this computer is ready for (the packages of each command, SMART-G, the GPU and CUDA
 compiler, the downloaded data) and what to install; `swac check --for playground simulate` exits with 1 unless

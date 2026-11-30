@@ -94,6 +94,15 @@ def check(parts: list[str] | None = None) -> int:
     else:
         smartg = "version " + _version("smartg") if _version("smartg") else "installed"
     print("  SMART-G: " + smartg)
+    version = _version("smartg")
+    if version and version.split(".")[0].isdigit() and int(version.split(".")[0]) < 2:
+        print(f"  PROBLEM: SMART-G {version} is too old for SWaC (it needs 2.0.6 or newer).")
+        if sys.version_info < (3, 11):
+            print(f"           This Python is {sys.version.split()[0]}, and SMART-G 2 needs Python 3.11 or newer, so pip "
+                  "installed the newest release this Python can use. Make a Python 3.11+ environment, install SWaC "
+                  'and `pip install "smartg>=2.0.6"` in it.')
+        else:
+            print('           Update it: pip install -U "smartg>=2.0.6" (or install from its master branch).')
     gpu = _gpu() or ("none found (no nvidia-smi, or no driver): fine for the playground without Render, "
                      "for processing and for --clouds-only")
     print("  NVIDIA GPU: " + gpu)
