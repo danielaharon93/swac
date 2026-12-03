@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SWaC: the graphical windows, user manual</title>
+<style>
+  @page {
+    size: A4;
+    margin: 20mm 18mm 20mm 18mm;
+    @bottom-center { content: counter(page); font: 9pt "Segoe UI", Arial, sans-serif; color: #666; }
+  }
+  @page :first { @bottom-center { content: ""; } }
+  :root {
+    --ink: #1c2330; --muted: #5a6475; --rule: #d5dae3; --accent: #1f5fa8; --accent-soft: #e8f0fa;
+    --note: #f3f6fb; --warn: #fff6e5; --warn-edge: #d9922b; --code: #f1f3f6;
+  }
+  * { box-sizing: border-box; }
+  html { font: 10.5pt/1.5 "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: #fff; }
+  body { margin: 0; }
+  h1, h2, h3, h4 { font-weight: 600; line-height: 1.25; color: var(--ink); }
+  h1 { font-size: 21pt; margin: 0 0 8pt; padding-top: 4pt; border-bottom: 2px solid var(--accent); padding-bottom: 6pt; break-before: page; }
+  h1.first { break-before: auto; }
+  h2 { font-size: 14pt; margin: 20pt 0 6pt; color: var(--accent); break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 14pt 0 4pt; break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 10pt 0 2pt; color: var(--muted); break-after: avoid; }
+  p { margin: 0 0 7pt; orphans: 3; widows: 3; }
+  h1 { break-after: avoid; }
+  h1 + p, h2 + p, h3 + p { break-after: avoid; }
+  h1.cont { break-before: auto; margin-top: 26pt; }
+  ul, ol { margin: 0 0 8pt; padding-left: 18pt; }
+  li { margin-bottom: 2.5pt; }
+  code, .k { font-family: "Cascadia Mono", Consolas, "Courier New", monospace; font-size: 9.2pt; background: var(--code); padding: 0 3pt; border-radius: 2pt; }
+  .b { font-weight: 600; }                       /* a button or control name */
+  .b::before { content: ""; }
+  pre { background: var(--code); border: 1px solid var(--rule); border-radius: 4pt; padding: 7pt 9pt; font: 9pt/1.45 "Cascadia Mono", Consolas, monospace; margin: 4pt 0 9pt; white-space: pre-wrap; break-inside: avoid; }
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0 10pt; font-size: 9.6pt; }
+  th, td { border: 1px solid var(--rule); padding: 3.5pt 6pt; text-align: left; vertical-align: top; }
+  th { background: var(--accent-soft); font-weight: 600; }
+  tr { break-inside: avoid; }
+  table { break-inside: avoid; }
+  table.long { break-inside: auto; }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  table.free td:first-child { white-space: normal; }
+  .note, .warn { border-left: 3px solid var(--accent); background: var(--note); padding: 6pt 10pt; margin: 6pt 0 10pt; border-radius: 0 4pt 4pt 0; break-inside: avoid; }
+  .warn { border-left-color: var(--warn-edge); background: var(--warn); }
+  .note > :last-child, .warn > :last-child { margin-bottom: 0; }
+  .label { font-weight: 700; font-size: 8.8pt; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); display: block; margin-bottom: 1pt; }
+  .warn .label { color: var(--warn-edge); }
+  figure { margin: 8pt 0 12pt; text-align: center; break-inside: avoid; }
+  figcaption { font-size: 9pt; color: var(--muted); margin-top: 3pt; }
+  svg { max-width: 100%; height: auto; }
+  svg text { font-family: "Segoe UI", Arial, sans-serif; }
+  .cover { height: 235mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .kicker { font-size: 11pt; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 10pt; }
+  .cover h1 { font-size: 34pt; border: 0; break-before: auto; margin: 0 0 12pt; padding: 0; }
+  .cover .sub { font-size: 14pt; color: var(--muted); max-width: 135mm; margin-bottom: 40pt; }
+  .cover .meta { font-size: 10pt; color: var(--muted); }
+  .toc { columns: 1; margin: 0; padding: 0; list-style: none; }
+  .toc li { display: flex; margin: 0 0 3pt; }
+  .toc .t { flex: none; }
+  .toc .dots { flex: 1; border-bottom: 1px dotted #aab; margin: 0 4pt 4pt; }
+  .toc .pg { flex: none; min-width: 14pt; text-align: right; }
+  .toc .s { padding-left: 14pt; color: var(--muted); font-size: 9.8pt; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12pt; }
+  .step { counter-increment: step; position: relative; padding-left: 26pt; margin-bottom: 7pt; }
+  .step::before { content: counter(step); position: absolute; left: 0; top: 0; width: 18pt; height: 18pt; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 600; font-size: 9.5pt; text-align: center; line-height: 18pt; }
+  .steps { counter-reset: step; }
+</style>
+</head>
+<body>
+
+<!-- ============================ COVER ============================ -->
+<div class="cover">
+  <div class="kicker">SWaC &middot; user manual</div>
+  <h1>The graphical windows</h1>
+  <div class="sub">How to define a scenario in the playground, and how to turn raw simulation results into images in the processing window.</div>
+  <div class="meta">SWaC 0.1.0 &middot; December 2026<br>
+  SWaC is a wrapper around the SMART-G radiative-transfer code, for CloudCT-style satellite imaging of BOMEX clouds.</div>
+</div>
+
+<!-- ============================ CONTENTS ============================ -->
+<h1>Contents</h1>
+<ul class="toc">
+  <li><span class="t">1&ensp;What the two windows are for</span><span class="dots"></span><span class="pg" data-ch="1">3</span></li>
+  <li class="s"><span class="t">The three steps &middot; starting the windows &middot; words used in this manual</span></li>
+  <li><span class="t">2&ensp;Quick start: your first scenario</span><span class="dots"></span><span class="pg" data-ch="2">4</span></li>
+  <li><span class="t">3&ensp;The playground</span><span class="dots"></span><span class="pg" data-ch="3">5</span></li>
+  <li class="s"><span class="t">The scene window &middot; the settings window &middot; the buttons that are always visible</span></li>
+  <li class="s"><span class="t">The tabs: View, Image, Cloud sea, Atmosphere, Pointing, Process values, Process image, Scenario</span></li>
+  <li class="s"><span class="t">What Render writes</span></li>
+  <li><span class="t">4&ensp;The processing window</span><span class="dots"></span><span class="pg" data-ch="4">13</span></li>
+  <li class="s"><span class="t">Opening a result &middot; the six groups of settings &middot; saving &middot; Process many</span></li>
+  <li><span class="t">5&ensp;Recipes</span><span class="dots"></span><span class="pg" data-ch="5">16</span></li>
+  <li><span class="t">6&ensp;When something goes wrong</span><span class="dots"></span><span class="pg" data-ch="6">17</span></li>
+  <li><span class="t">7&ensp;Reference: files and names</span><span class="dots"></span><span class="pg" data-ch="7">18</span></li>
+</ul>
+
+<div class="note" style="margin-top:18pt">
+  <span class="label">About this manual</span>
+  <p>It describes the windows as they are in SWaC 0.1.0. Control names are written in <span class="b">bold</span>, exactly as they appear on screen. A setting that has a range gives it in brackets, for example <span class="b">Wind speed</span> [0&ndash;30 m/s].</p>
+  <p>The windows need a screen. On a remote server that has none, use the command line instead (<code>swac simulate</code>, <code>swac process</code>); the guide <code>docs/SWAC_PIPELINES.pdf</code> covers it.</p>
+</div>
+
+<!-- ============================ 1 ============================ -->
+<h1>1&ensp;What the two windows are for</h1>
+
+<p>SWaC simulates what a CloudCT satellite camera sees. You describe a scene (where the satellite is and where it looks, the sun, the cloud, the sea, the atmosphere), SMART-G simulates it, and the raw numbers are turned into images. There are two windows, one at each end of that chain.</p>
+
+<h2>The three steps</h2>
+
+<figure>
+<svg viewBox="0 0 700 150" width="700" role="img" aria-label="The three steps: define, simulate, process">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#5a6475"/></marker></defs>
+  <rect x="8" y="20" width="200" height="100" rx="8" fill="#e8f0fa" stroke="#1f5fa8"/>
+  <text x="108" y="45" text-anchor="middle" font-size="13" font-weight="600" fill="#1f5fa8">1  Define</text>
+  <text x="108" y="66" text-anchor="middle" font-size="12" fill="#1c2330">the playground</text>
+  <text x="108" y="84" text-anchor="middle" font-size="11" fill="#5a6475" font-family="Consolas, monospace">swac playground</text>
+  <text x="108" y="106" text-anchor="middle" font-size="11" fill="#5a6475">your computer</text>
+  <rect x="250" y="20" width="200" height="100" rx="8" fill="#f1f3f6" stroke="#8a93a3"/>
+  <text x="350" y="45" text-anchor="middle" font-size="13" font-weight="600" fill="#1c2330">2  Simulate</text>
+  <text x="350" y="66" text-anchor="middle" font-size="12" fill="#1c2330">SMART-G, no window</text>
+  <text x="350" y="84" text-anchor="middle" font-size="11" fill="#5a6475" font-family="Consolas, monospace">swac simulate</text>
+  <text x="350" y="106" text-anchor="middle" font-size="11" fill="#5a6475">a computer with an NVIDIA GPU</text>
+  <rect x="492" y="20" width="200" height="100" rx="8" fill="#e8f0fa" stroke="#1f5fa8"/>
+  <text x="592" y="45" text-anchor="middle" font-size="13" font-weight="600" fill="#1f5fa8">3  Process</text>
+  <text x="592" y="66" text-anchor="middle" font-size="12" fill="#1c2330">the processing window</text>
+  <text x="592" y="84" text-anchor="middle" font-size="11" fill="#5a6475" font-family="Consolas, monospace">swac process-gui</text>
+  <text x="592" y="106" text-anchor="middle" font-size="11" fill="#5a6475">your computer</text>
+  <line x1="210" y1="70" x2="246" y2="70" stroke="#5a6475" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="452" y1="70" x2="488" y2="70" stroke="#5a6475" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text x="229" y="62" text-anchor="middle" font-size="9.5" fill="#5a6475">scenario.json</text>
+  <text x="470" y="62" text-anchor="middle" font-size="9.5" fill="#5a6475">raw .npy</text>
+</svg>
+<figcaption>The two windows (blue) are steps 1 and 3. Step 2 runs without a window, usually on a GPU server.</figcaption>
+</figure>
+
+<table class="free">
+  <tr><th>Window</th><th>Step</th><th>You use it to&hellip;</th><th>It writes</th></tr>
+  <tr><td>The playground</td><td>1</td><td>choose the satellite's view, the sun, the cloud and sea, the atmosphere and the pointing error; see the geometry in 3D; set up how results will be processed; optionally render one picture to check the scene.</td><td><code>scenario.json</code>, <code>processing.json</code></td></tr>
+  <tr><td>The processing window</td><td>3</td><td>open a raw result, change the colours and the channels while watching the image, look at one pixel's spectrum and polarization, and process a whole run at once.</td><td>images, linear data, polarization maps, <code>processing.json</code></td></tr>
+</table>
+
+<p>Between them, <code>swac simulate scenario.json</code> renders the scenario on every BOMEX cloud it names and fills a run folder with raw results. That step needs SMART-G and an NVIDIA GPU, and has no window.</p>
+
+<h2>Starting the windows</h2>
+<pre>swac playground                 # a new scenario, the satellite at the current time
+swac playground scenario.json   # open a saved scenario, with its exact satellite geometry
+swac process-gui                # the processing window
+swac process-gui result.npy     # ... with a raw result already open</pre>
+<p>If a command reports that a package is missing, it names the extra to install: <code>pip install -e ".[playground]"</code> or <code>".[processing]"</code> (or <code>".[gui]"</code> for both). Run <code>swac check</code> to see what your computer is ready for.</p>
+
+<h2>Words used in this manual</h2>
+<table class="free">
+  <tr><td>Scenario</td><td>Everything the playground sets for a simulation, saved as <code>scenario.json</code>. It also records the moment in time and the satellite's orbital elements, so the geometry can be restored exactly.</td></tr>
+  <tr><td>BOMEX cloud</td><td>A 3D cloud field from the BOMEX large-eddy simulation, in a netCDF file with a droplet-size spectrum. SWaC turns it into a cloud for SMART-G.</td></tr>
+  <tr><td>Run folder</td><td>The output of <code>swac simulate</code>: one folder per cloud, with the raw results.</td></tr>
+  <tr><td>Raw result</td><td>A file <code>&lt;name&gt;.npy</code> with the simulated reflectance of every pixel in every channel, plus companion files (<code>_radiance.json</code>, <code>_stokes.npy</code>, <code>_spectral.npz</code>).</td></tr>
+  <tr><td>Reflectance</td><td>The simulated brightness with the sun's spectrum divided out. <b>Radiance</b> keeps the sun's spectrum; <b>DN</b> (digital number) is what the CloudCT camera would record.</td></tr>
+  <tr><td>Point a</td><td>The spot on the Earth's surface that the satellite looks at. The cloud field is centred on it.</td></tr>
+  <tr><td>DoLP, AoLP</td><td>Degree and angle of linear polarization, calculated from the Stokes parameters.</td></tr>
+  <tr><td>Voxel</td><td>One cell of the 3D cloud grid.</td></tr>
+</table>
+
+<!-- ============================ 2 ============================ -->
+<h1 class="cont">2&ensp;Quick start: your first scenario</h1>
+
+<p>This walk-through ends with a saved scenario. It assumes SWaC is installed (<code>pip install -e ".[gui]"</code>). Rendering a preview in step 7 also needs SMART-G and a GPU; every other step does not.</p>
+
+<div class="steps">
+  <div class="step"><b>Start the playground.</b> Run <code>swac playground</code> in a folder where you want your files. Two windows open: the <b>settings</b> window on the left and the 3D <b>scene</b> on the right. The first start downloads the satellite's orbital elements, and tries to download a picture of the Earth; without it the Earth is a plain sphere.</div>
+  <div class="step"><b>Choose the view.</b> On the <span class="b">View</span> tab leave <span class="b">Sandbox mode</span> on <b>Single satellite</b>. Move <span class="b">Off-nadir angle</span> and <span class="b">View azimuth</span>; the green line in the scene moves, and the yellow sphere shows where it meets the Earth.</div>
+  <div class="step"><b>Choose the sun.</b> On the same tab set <span class="b">Sun zenith angle</span> and <span class="b">Sun azimuth</span>. An arrow in the scene points from the target towards the sun.</div>
+  <div class="step"><b>Choose the cloud.</b> On the <span class="b">Cloud, sea</span> tab set <span class="b">Cloud</span> to <b>bomex</b>, then pick a file with <span class="b">Browse&hellip;</span> (or <b>A folder</b> / <b>Several files</b> to simulate many clouds). A line below tells you how many files were found.</div>
+  <div class="step"><b>Choose the image.</b> On the <span class="b">Image</span> tab pick the <span class="b">Band set</span> (start with <b>rgb</b>), the <span class="b">Image resolution</span> (start with a small one) and the <span class="b">Photons per pixel</span>.</div>
+  <div class="step"><b>Check the cost.</b> Click <span class="b">Voxels per pixel</span> at the bottom. It estimates, without rendering, how many cloud voxels each pixel covers, which tells you whether your resolution is finer than the cloud itself.</div>
+  <div class="step"><b>Optional: render a preview.</b> Click <span class="b">Render</span>. SMART-G runs on this computer on the <em>preview cloud</em> and a picture is written to a <code>playground_images</code> folder. The status line at the bottom reports the result.</div>
+  <div class="step"><b>Set the processing.</b> On the two <span class="b">Process</span> tabs choose how results will be turned into images later. The defaults are a sensible start.</div>
+  <div class="step"><b>Save.</b> On the <span class="b">Scenario</span> tab click <span class="b">Save scenario&hellip;</span> and <span class="b">Save processing settings&hellip;</span>. You now have <code>scenario.json</code> and <code>processing.json</code>. The tab also shows the commands to run on the server.</div>
+  <div class="step"><b>Simulate, then process.</b> Copy the two files to the GPU computer, run <code>swac simulate scenario.json</code>, copy the run folder back, and open its raw results with <code>swac process-gui</code> (Chapter 4).</div>
+</div>
+
+<div class="note"><span class="label">Tip</span>
+<p>You can always reopen your work with <code>swac playground scenario.json</code>. That restores every setting <em>and</em> the satellite's position at the moment you saved.</p></div>
+
+<!-- ============================ 3 ============================ -->
+<h1 class="cont">3&ensp;The playground</h1>
+
+<p>The playground opens two windows on one scenario. Keeping them apart means the many settings never cover the 3D picture.</p>
+
+<figure>
+<svg viewBox="0 0 700 330" width="700" role="img" aria-label="Layout of the playground's two windows">
+  <rect x="2" y="2" width="296" height="326" rx="6" fill="#fff" stroke="#1c2330" stroke-width="1.4"/>
+  <rect x="2" y="2" width="296" height="22" rx="6" fill="#dfe6f2" stroke="#1c2330" stroke-width="1.4"/>
+  <text x="150" y="17" text-anchor="middle" font-size="11" font-weight="600">SWaC playground - settings</text>
+  <g font-size="9.5">
+    <rect x="10" y="32" width="38" height="18" fill="#e8f0fa" stroke="#1f5fa8"/><text x="29" y="45" text-anchor="middle">View</text>
+    <rect x="48" y="32" width="38" height="18" fill="#fff" stroke="#8a93a3"/><text x="67" y="45" text-anchor="middle">Image</text>
+    <rect x="86" y="32" width="54" height="18" fill="#fff" stroke="#8a93a3"/><text x="113" y="45" text-anchor="middle">Cloud, sea</text>
+    <rect x="140" y="32" width="56" height="18" fill="#fff" stroke="#8a93a3"/><text x="168" y="45" text-anchor="middle">Atmosphere</text>
+    <rect x="196" y="32" width="44" height="18" fill="#fff" stroke="#8a93a3"/><text x="218" y="45" text-anchor="middle">Pointing</text>
+    <rect x="240" y="32" width="48" height="18" fill="#fff" stroke="#8a93a3"/><text x="264" y="45" text-anchor="middle">Process&hellip;</text>
+  </g>
+  <rect x="10" y="50" width="278" height="200" fill="#f8f9fb" stroke="#8a93a3"/>
+  <text x="150" y="150" text-anchor="middle" font-size="11" fill="#5a6475">the controls of the open tab</text>
+  <rect x="10" y="260" width="90" height="24" rx="3" fill="#fff" stroke="#1c2330"/><text x="55" y="276" text-anchor="middle" font-size="10">Voxels per pixel</text>
+  <rect x="108" y="260" width="64" height="24" rx="3" fill="#1f5fa8" stroke="#1f5fa8"/><text x="140" y="276" text-anchor="middle" font-size="10" fill="#fff">Render</text>
+  <rect x="10" y="292" width="278" height="28" fill="#fff" stroke="#8a93a3"/><text x="18" y="310" font-size="9.5" fill="#5a6475">status line</text>
+  <circle cx="296" cy="270" r="0"/>
+  <rect x="320" y="2" width="378" height="326" rx="6" fill="#0b1020" stroke="#1c2330" stroke-width="1.4"/>
+  <rect x="320" y="2" width="378" height="22" rx="6" fill="#dfe6f2" stroke="#1c2330" stroke-width="1.4"/>
+  <text x="509" y="17" text-anchor="middle" font-size="11" font-weight="600">SWaC playground - scene</text>
+  <circle cx="470" cy="215" r="82" fill="#2c5f8f"/><circle cx="470" cy="215" r="82" fill="none" stroke="#7fb0dd"/>
+  <circle cx="540" cy="70" r="5" fill="#ff1a1a"/>
+  <line x1="540" y1="70" x2="478" y2="140" stroke="#33dd33" stroke-width="1.6"/>
+  <circle cx="478" cy="140" r="4" fill="#ffd400"/>
+  <line x1="478" y1="140" x2="580" y2="115" stroke="#ffb84d" stroke-width="2"/>
+  <text x="586" y="112" font-size="10" fill="#ffb84d">sun</text>
+  <text x="548" y="66" font-size="10" fill="#fff">satellite</text>
+  <text x="486" y="154" font-size="10" fill="#ffd400">point a</text>
+</svg>
+<figcaption>Left: the settings window, a row of tabs, two buttons and a status line. Right: the scene window.</figcaption>
+</figure>
+
+<h2>3.1&ensp;The scene window</h2>
+<p>It shows the Earth and, to scale, what you have set up. Drag with the left mouse button to turn the view and use the wheel to zoom; the view turns and zooms about the spot the satellite looks at, not about the Earth's centre.</p>
+<table class="free">
+  <tr><th>You see</th><th>It means</th></tr>
+  <tr><td>Red sphere</td><td>The satellite (single mode), at its real position at the moment the window opened. In formation mode, ten red spheres.</td></tr>
+  <tr><td>Green line</td><td>The line of sight you chose with <span class="b">Off-nadir angle</span> and <span class="b">View azimuth</span>.</td></tr>
+  <tr><td>Yellow sphere</td><td>Point a (single mode), or the shared target of the formation.</td></tr>
+  <tr><td>Cyan arrows</td><td>In formation mode, where each of the ten satellites points.</td></tr>
+  <tr><td>Orange arrow</td><td>The direction to the sun from the target, set by <span class="b">Sun zenith angle</span> and <span class="b">Sun azimuth</span>. The sun is far away, so only the direction matters; the length is just for visibility.</td></tr>
+</table>
+
+<h2>3.2&ensp;The buttons that are always visible</h2>
+<p>Whatever tab is open, the bottom of the settings window shows these.</p>
+<table class="free">
+  <tr><td>Voxels per pixel</td><td>Estimates, <em>without rendering</em>, how many voxels one pixel's footprint covers at the chosen resolution, and how many voxels neighbouring pixels share. If pixels are much smaller than the voxels, neighbours see the same voxels and a lower resolution loses nothing. The short answer appears in the status line (one line per view); the full report is printed in the terminal where you started the playground. It needs a cloud: with <span class="b">Cloud</span> set to <b>none</b> it says there is no cloud.</td></tr>
+  <tr><td>Render</td><td>Runs SMART-G <em>on this computer</em> for the scenario as it is now, using the <em>preview cloud</em> (when you chose several BOMEX clouds). It needs SMART-G and an NVIDIA GPU. If it fails (no GPU, no SMART-G, missing data) the window stays open and the status line says <b>Render failed</b> and why. See &sect;3.12 for what it writes.</td></tr>
+  <tr><td>Status line</td><td>Messages and results: what was switched, what was saved, statistics of a render, errors.</td></tr>
+</table>
+
+<div class="note"><span class="label">Render is a check, not the simulation</span>
+<p>Render is meant for trying a scene on your own computer. The real simulation of every chosen cloud is <code>swac simulate</code>, run from the saved scenario. If you have no GPU, skip Render: everything else in the playground works.</p></div>
+
+<h2>3.3&ensp;Tab: View</h2>
+<p>Where the satellite is, where it looks, and where the sun is.</p>
+<table>
+  <tr><th>Control</th><th>What it does</th></tr>
+  <tr><td>Sandbox mode</td><td><b>Single satellite</b>: one satellite at its real current position, looking where you choose. <b>Formation (frozen)</b>: the ten CloudCT satellites in their formation, frozen at one moment (no orbital motion). All of them look at the same ground target, the nadir point of the fifth satellite (<b>Sat 4</b>).</td></tr>
+  <tr><td>Off-nadir angle</td><td>[0&ndash;55&deg;] Single mode. The angle between straight down and the line of sight, measured at the satellite. The line meets the Earth at point a. Because the Earth is curved, the viewing zenith angle seen from the ground at point a is larger than this angle.</td></tr>
+  <tr><td>View azimuth</td><td>[0&ndash;360&deg;] Single mode. The direction of the line of sight around the satellite's own nadir.</td></tr>
+  <tr><td>Satellites to render</td><td>Formation mode. Tick <b>Sat 0</b> to <b>Sat 9</b>. Each ticked satellite is a separate SMART-G run, so ten ticked means ten sequential runs. Only <b>Sat 4</b> is ticked at first, for a fast first render.</td></tr>
+  <tr><td>Sun zenith angle</td><td>[0&ndash;100&deg;, starts at 30] Measured from the vertical at the target. 0 is the sun overhead; above 90 it is below the horizon.</td></tr>
+  <tr><td>Sun azimuth</td><td>[0&ndash;360&deg;, starts at 90] The sun's compass direction at the target, counted anticlockwise from east.</td></tr>
+</table>
+
+<figure>
+<svg viewBox="0 0 640 270" width="620" role="img" aria-label="Viewing and sun geometry">
+  <path d="M20 250 Q320 190 620 250" fill="none" stroke="#2c5f8f" stroke-width="3"/>
+  <text x="560" y="262" font-size="11" fill="#2c5f8f">Earth's surface</text>
+  <circle cx="190" cy="40" r="6" fill="#ff1a1a"/><text x="200" y="36" font-size="11">satellite</text>
+  <line x1="190" y1="46" x2="190" y2="218" stroke="#8a93a3" stroke-dasharray="4 3"/>
+  <text x="184" y="150" font-size="10.5" fill="#5a6475" text-anchor="end">nadir (straight down)</text>
+  <line x1="190" y1="46" x2="340" y2="212" stroke="#1c2330" stroke-width="1.6"/>
+  <path d="M190 90 A44 44 0 0 0 218 78" fill="none" stroke="#1f5fa8" stroke-width="1.6"/>
+  <text x="232" y="82" font-size="11" fill="#1f5fa8">off-nadir angle</text>
+  <circle cx="340" cy="212" r="5" fill="#ffd400" stroke="#1c2330"/><text x="350" y="226" font-size="11">point a</text>
+  <line x1="340" y1="212" x2="340" y2="110" stroke="#8a93a3" stroke-dasharray="4 3"/>
+  <text x="346" y="106" font-size="10.5" fill="#5a6475">vertical at point a</text>
+  <line x1="340" y1="212" x2="470" y2="114" stroke="#ffb84d" stroke-width="2.4"/>
+  <text x="476" y="112" font-size="11" fill="#c97a00">to the sun</text>
+  <path d="M340 162 A50 50 0 0 1 376 176" fill="none" stroke="#c97a00" stroke-width="1.6"/>
+  <text x="350" y="146" font-size="11" fill="#c97a00">sun zenith</text>
+</svg>
+<figcaption>The angles of the View tab, drawn in a vertical plane. The two azimuths turn the line of sight and the sun around, in the horizontal plane.</figcaption>
+</figure>
+
+<h2>3.4&ensp;Tab: Image</h2>
+<p>What is simulated and how big the picture is.</p>
+<table>
+  <tr><th>Control</th><th>What it does</th></tr>
+  <tr><td>Surface</td><td><b>lambertian</b>: SMART-G's flat ground. <b>ocean</b>: a wind-roughened sea with sun glint and polarized reflection.</td></tr>
+  <tr><td>Wind speed</td><td>[0&ndash;30 m/s, starts at 5] Only for <b>ocean</b>.</td></tr>
+  <tr><td>Band set</td><td>What a colour channel is, in terms of wavelengths. See the table below.</td></tr>
+  <tr><td>Color channel</td><td><b>all</b> (blue, green, red at 440, 550 and 670 nm), or just one of them, which gives a gray image. Greyed out for the band sets that have only one channel.</td></tr>
+  <tr><td>Wavelength</td><td>[300&ndash;4000 nm, starts at 645] The one wavelength of the <b>single</b> band set.</td></tr>
+  <tr><td>Camera range from / to</td><td>[300&ndash;4000 nm, starts at 400&ndash;700] The wavelength range of the <b>grid</b> band set, split into equal thirds for blue, green and red.</td></tr>
+  <tr><td>Grid step</td><td>[0.5&ndash;1000 nm, starts at 10] The width of one wavelength bin in the grid band sets. About 2 nm is a good start for <b>grid_modis</b>.</td></tr>
+  <tr><td>Periodic domain</td><td>Whether the cloud field repeats sideways at its edges. Greyed out when there is no cloud.</td></tr>
+  <tr><td>Image resolution</td><td>Tiny (16x16), Small (32x32), Medium (64x64), Large (128x128), XL (256x256), XXL (512x512), Huge (1024x1024), Low 4:3 (256x192), High 4:3 (1024x768). Run time and memory grow roughly with the number of pixels.</td></tr>
+  <tr><td>Photons per pixel</td><td>[1&ndash;1,000,000, starts at 2000] The total sent to SMART-G is this number times the number of pixels. More photons means less noise and a longer run.</td></tr>
+  <tr><td>Display gain</td><td>[0.05&ndash;50, starts at 1] Brightens only the preview picture that Render saves. The raw values are saved without it.</td></tr>
+</table>
+
+<h3>The band sets</h3>
+<table class="long">
+  <tr><th>Band set</th><th>What is simulated</th></tr>
+  <tr><td>rgb</td><td>Three single wavelengths: 440, 550 and 670 nm.</td></tr>
+  <tr><td>modis</td><td>The MODIS Terra channels b03, b04 and b01, as REPTRAN bands.</td></tr>
+  <tr><td>grid</td><td>A grid of wavelengths over the camera range. Photons are drawn in proportion to the camera response times the solar irradiance, so each channel gets the precision of a single wavelength. The per-wavelength data are saved, so the channels can be rebuilt later in the processing window.</td></tr>
+  <tr><td>grid_modis</td><td>Three SMART-G runs, one per MODIS band, each on a grid inside that band only.</td></tr>
+  <tr><td>grid_cloudct</td><td>The CloudCT camera as <em>one</em> gray channel: a grid over its support (about 588&ndash;704 nm), photons drawn in proportion to its response times the solar irradiance.</td></tr>
+  <tr><td>grid_cloudct_support</td><td>The same wavelengths with the response taken as uniform over the support. Use it to see what the response changes in the sampling.</td></tr>
+  <tr><td>reptran_cloudct, reptran_cloudct_support</td><td>The same two, as REPTRAN internal bands (about 240, so slower). They include the gas absorption lines that single wavelengths lack, for example the O<sub>2</sub> B band.</td></tr>
+  <tr><td>single</td><td>One wavelength of your choice, a gray image. In tests only a run with a single wavelength gave the cloud its Mie phase function, and so the cloudbow, where a run with several wavelengths did not.</td></tr>
+</table>
+
+<h2>3.5&ensp;Tab: Cloud, sea</h2>
+<table>
+  <tr><th>Control</th><th>What it does</th></tr>
+  <tr><td>Cloud</td><td><b>bundled</b>: SMART-G's own cumulus field. <b>bomex</b>: a cloud built from BOMEX droplet-spectrum files (below). <b>none</b>: a clear sky, only the atmosphere over the sea or ground; the image is uniform.</td></tr>
+  <tr><td>Phase function</td><td><b>mie</b>: SMART-G's water-cloud table. <b>hg</b>: Henyey&ndash;Greenstein.</td></tr>
+  <tr><td>g</td><td>[&minus;0.99 to 0.99, starts at 0.85] The Henyey&ndash;Greenstein asymmetry parameter (about 0.85 for water clouds). Used only with <b>hg</b>.</td></tr>
+  <tr><td>Extinction</td><td>BOMEX only. <b>q2</b>: the approximation Q = 2. <b>mie</b>: the Mie extinction efficiency of each droplet-radius bin.</td></tr>
+  <tr><td>Crop (cells)</td><td>BOMEX only. A square of this many cells around the thickest column; 0 keeps the whole field.</td></tr>
+</table>
+
+<h3>BOMEX clouds</h3>
+<p>Shown when <span class="b">Cloud</span> is <b>bomex</b>. Choose how the clouds are named with <span class="b">BOMEX clouds</span>:</p>
+<table>
+  <tr><th>Choice</th><th>How</th></tr>
+  <tr><td>1: One file</td><td>Type the path in <span class="b">BOMEX file</span> or use <span class="b">Browse&hellip;</span>.</td></tr>
+  <tr><td>2: Several files</td><td><span class="b">Add files&hellip;</span> chooses files; they must all be in one folder. <span class="b">Remove all</span> empties the list.</td></tr>
+  <tr><td>3: A folder</td><td><span class="b">Folder</span> and <span class="b">File pattern</span> (starts as <code>*.com3D_int_2.nc</code>); put <code>**/</code> in front of the pattern to include subfolders.</td></tr>
+</table>
+<p>A line under the choice says how many files were found, and how many are not on this computer; that is fine, since they can be on the server. A file without the droplet spectrum is reported, and <code>swac simulate</code> skips it. <span class="b">Preview cloud (Render button)</span> picks which of several clouds Render and <span class="b">Voxels per pixel</span> use here; the simulation on the server renders <em>all</em> of them.</p>
+<p>The scenario stores the <em>folder</em> and the <em>file names</em> separately, so on another computer only the folder has to change (<code>swac simulate scenario.json --bomex-dir /path/to/bomex</code>).</p>
+
+<h3>The sea</h3>
+<p>Shown when <span class="b">Surface</span> (Image tab) is <b>ocean</b>.</p>
+<table>
+  <tr><th>Control</th><th>What it does</th></tr>
+  <tr><td>Sea water body</td><td>Gives the sea its own colour (light leaving the water). With a cloud only the <b>matte</b> model works, because SMART-G's 3D mode cannot hold a water body; with a clear sky the other models cost more run time.</td></tr>
+  <tr><td>Water model</td><td><b>chlorophyll</b>: a column of water with chlorophyll. <b>measured</b>: a reflector under the surface with a measured spectrum (quicker). <b>matte</b>: the same spectrum as a flat matte surface, with no glint and no sea-surface polarization; the only one that works with a cloud.</td></tr>
+  <tr><td>Chlorophyll</td><td>[mg/m&sup3;, starts at 0.05] About 0.03&ndash;0.1 in clear open ocean. <b>chlorophyll</b> model only.</td></tr>
+  <tr><td>Sea spectrum (CSV)</td><td>Wavelength in nm and Rrs in 1/sr, one pair per line. The default is a very clear-water spectrum measured by MOBY off Hawaii.</td></tr>
+  <tr><td>Matte offset</td><td>The albedo added to &pi; &times; Rrs for the sky light a real sea reflects. 0 uses values fitted for a clear sky (0.003&ndash;0.010); about 0.02&ndash;0.03 suits an overcast sky.</td></tr>
+</table>
+
+<h2>3.6&ensp;Tab: Atmosphere</h2>
+<p>The air between the satellite and the scene.</p>
+<table>
+  <tr><th>Control</th><th>What it does</th></tr>
+  <tr><td>No atmosphere</td><td>Removes the air, gases and aerosol altogether; the sun lights the surface directly. Clear sky only: greyed out until <span class="b">Cloud</span> is <b>none</b>. The settings below are then ignored.</td></tr>
+  <tr><td>Aerosol</td><td><b>none</b> (molecules only), or an OPAC mixture: maritime_clean, maritime_polluted, maritime_tropical, continental_clean, continental_average, continental_polluted, urban, desert. Starts at continental_clean.</td></tr>
+  <tr><td>Optical depth (550 nm)</td><td>[0&ndash;3, starts at 0.3] About 0.05&ndash;0.15 over the clean ocean.</td></tr>
+  <tr><td>Ozone (DU)</td><td>[starts at 300] Total ozone column in Dobson units.</td></tr>
+  <tr><td>Water vapour (g/cm&sup2;)</td><td>[starts at 2] Precipitable water vapour.</td></tr>
+  <tr><td>Pressure (hPa)</td><td>[starts at 1013.25] Surface pressure.</td></tr>
+</table>
+<p>For ozone, water vapour and pressure, <b>0</b> means "keep the standard atmosphere's own value".</p>
+
+<h2>3.7&ensp;Tab: Pointing</h2>
+<p>A real satellite does not point perfectly. When enabled, each render applies a small random rotation to the line of sight, so you can see how the image degrades. The error is the sum of four independent parts, each with its own one-sigma value, given per axis across the line of sight (the rotation about the line of sight, the yaw, is larger by the yaw factor).</p>
+<table>
+  <tr><th>Control</th><th>What it does</th></tr>
+  <tr><td>Enable</td><td>Turns the pointing error on.</td></tr>
+  <tr><td>Preset</td><td><b>6U CubeSat (C3IEL-like, ~0.1 deg)</b> or <b>Agile EO satellite (~0.01 deg)</b>; they fill in the sigmas below. Editing any sigma switches it to <b>Custom</b>.</td></tr>
+  <tr><td>Random seed</td><td>Fixes the random numbers, so a run can be repeated.</td></tr>
+  <tr><td>New Monte-Carlo run</td><td>Adds one to the seed: new static biases and drift states for every satellite.</td></tr>
+  <tr><td>Static bias sigma</td><td>[deg] An offset drawn once per satellite for each Monte-Carlo run; it then stays the same (a residual misalignment or calibration error).</td></tr>
+  <tr><td>Per-acquisition sigma</td><td>[deg] An offset drawn anew at every render.</td></tr>
+  <tr><td>Drift sigma, Drift time constant</td><td>[deg, s] A slow wander from one render to the next. Its memory fades over the time constant: a longer one means a slower drift.</td></tr>
+  <tr><td>Jitter sigma</td><td>[deg] Fast shake. Each render is one still exposure, so it appears as one more random error per render, not as a blur.</td></tr>
+  <tr><td>Yaw sigma factor</td><td>How many times larger the sigmas are for the rotation about the line of sight than for the two axes across it (starts at 3).</td></tr>
+  <tr><td>Time between renders</td><td>[s, starts at 60] The time that passes between successive renders; it sets how far the drift moves on from one render to the next.</td></tr>
+</table>
+<p>A line at the bottom of the tab sums it up: the one-sigma pointing error per axis, the 90&nbsp;% cone error in degrees and in kilometres on the ground at nadir, the run's seed and how many renders have been made so far.</p>
+
+<h2>3.8&ensp;Tab: Process: values, and 3.9&ensp;Tab: Process: image</h2>
+<p>These two tabs hold the processing settings. They do not process anything in the playground. They define the file <code>processing.json</code>, which <code>swac process</code> and the processing window read later. They are the same settings you see in the processing window (Chapter 4), so they are described there; the numbers in the group titles match.</p>
+<table class="free">
+  <tr><th>Tab</th><th>Groups</th></tr>
+  <tr><td>Process: values</td><td><b>1</b> What the numbers are &middot; <b>2</b> How the channels are made</td></tr>
+  <tr><td>Process: image</td><td><b>3</b> Colour &middot; <b>4</b> Display &middot; <b>5</b> What is saved for each raw result</td></tr>
+</table>
+<p>The playground's group 5 is about what is <em>saved</em> (image, linear data, DoLP map, AoLP map). The processing window has a spectrum plot and a polarization group in that place instead, because it shows a result rather than saving a batch.</p>
+
+<h2>3.10&ensp;Tab: Scenario</h2>
+<table>
+  <tr><th>Control</th><th>What it does</th></tr>
+  <tr><td>Save scenario&hellip;</td><td>Writes every setting to <code>scenario.json</code>, plus the moment in time and the orbital elements the geometry was computed from. The BOMEX files do not need to exist on this computer.</td></tr>
+  <tr><td>Load scenario&hellip;</td><td>Applies a saved scenario's settings. If its satellite geometry differs from this window's, only the settings are applied and the status line says so; to restore the geometry too, start the window with <code>swac playground scenario.json</code>.</td></tr>
+  <tr><td>Renders in a headless run</td><td>[1&ndash;100000] How many renders <code>swac simulate</code> makes for each cloud. Each one draws fresh pointing errors, so more than one only means something with <span class="b">Enable</span> ticked on the Pointing tab; with the pointing error off, one render is made, since repeating it would only rewrite the same files.</td></tr>
+  <tr><td>Save / Load processing settings&hellip;</td><td>Writes or reads <code>processing.json</code> (the two Process tabs).</td></tr>
+  <tr><td>Commands</td><td>The two commands to run on the server, with your file names filled in.</td></tr>
+</table>
+
+<h2>3.11&ensp;A scenario on another operating system</h2>
+<p>A scenario saved on Windows can be used on Linux. Folder and file paths in it are stored with forward slashes, and older files with backslashes are converted when loaded. A Windows drive path (such as <code>W:/data</code>) cannot exist on a Linux server; give the server's own folder with <code>--bomex-dir</code>.</p>
+
+<h2>3.12&ensp;What Render writes</h2>
+<p>Pictures and data go to a folder called <code>playground_images</code> in the folder where you started the playground.</p>
+<table class="free">
+  <tr><th>File</th><th>What it is</th></tr>
+  <tr><td><code>single_offnadir&hellip;.png</code></td><td>The picture (single mode). The name carries the main settings, so different renders do not overwrite each other. Formation mode makes a folder with <code>satellite_00.png</code> &hellip; per rendered satellite.</td></tr>
+  <tr><td><code>&hellip;.npy</code></td><td>The raw reflectance, not clipped: this is what the processing window opens.</td></tr>
+  <tr><td><code>&hellip;_radiance.json</code></td><td>What is needed to convert reflectance to radiance, including the sun zenith.</td></tr>
+  <tr><td><code>&hellip;_stokes.npy</code></td><td>The polarization (Stokes parameters), when available.</td></tr>
+  <tr><td><code>&hellip;_spectral.npz</code></td><td>The per-wavelength data of the grid band sets.</td></tr>
+  <tr><td><code>&hellip;_raw.png</code></td><td>A figure of the raw values with their statistics.</td></tr>
+</table>
+
+<!-- ============================ 4 ============================ -->
+<h1 class="cont">4&ensp;The processing window</h1>
+
+<p>The processing window turns a raw result into an image, and lets you change how, while you watch. Start it with <code>swac process-gui</code>, or open a result directly with <code>swac process-gui result.npy</code>.</p>
+
+<figure>
+<svg viewBox="0 0 700 300" width="700" role="img" aria-label="Layout of the processing window">
+  <rect x="2" y="2" width="696" height="296" rx="6" fill="#fff" stroke="#1c2330" stroke-width="1.4"/>
+  <rect x="2" y="2" width="696" height="22" rx="6" fill="#dfe6f2" stroke="#1c2330" stroke-width="1.4"/>
+  <text x="350" y="17" text-anchor="middle" font-size="11" font-weight="600">SWaC - process raw results</text>
+  <rect x="10" y="32" width="250" height="258" fill="#f8f9fb" stroke="#8a93a3"/>
+  <g font-size="9.5">
+    <rect x="16" y="38" width="44" height="16" rx="3" fill="#fff" stroke="#1c2330"/><text x="38" y="50" text-anchor="middle">Open&hellip;</text>
+    <rect x="63" y="38" width="62" height="16" rx="3" fill="#fff" stroke="#1c2330"/><text x="94" y="50" text-anchor="middle">Save image&hellip;</text>
+    <rect x="128" y="38" width="76" height="16" rx="3" fill="#fff" stroke="#1c2330"/><text x="166" y="50" text-anchor="middle">Save linear data&hellip;</text>
+    <rect x="207" y="38" width="48" height="16" rx="3" fill="#fff" stroke="#1c2330"/><text x="231" y="50" text-anchor="middle">Save set.&hellip;</text>
+    <rect x="16" y="58" width="62" height="16" rx="3" fill="#fff" stroke="#1c2330"/><text x="47" y="70" text-anchor="middle">Load settings&hellip;</text>
+    <rect x="82" y="58" width="62" height="16" rx="3" fill="#fff" stroke="#1c2330"/><text x="113" y="70" text-anchor="middle">Process many&hellip;</text>
+  </g>
+  <g font-size="10" fill="#1f5fa8" font-weight="600">
+    <rect x="16" y="82" width="238" height="40" fill="#e8f0fa" stroke="#1f5fa8"/><text x="22" y="97">1  What the numbers are</text>
+    <rect x="16" y="126" width="238" height="40" fill="#e8f0fa" stroke="#1f5fa8"/><text x="22" y="141">2  How the channels are made</text>
+    <rect x="16" y="170" width="238" height="30" fill="#e8f0fa" stroke="#1f5fa8"/><text x="22" y="185">3  Colour</text>
+    <rect x="16" y="204" width="238" height="26" fill="#e8f0fa" stroke="#1f5fa8"/><text x="22" y="220">4  Display</text>
+    <rect x="16" y="234" width="238" height="24" fill="#e8f0fa" stroke="#1f5fa8"/><text x="22" y="250">5  Spectrum plot</text>
+    <rect x="16" y="262" width="238" height="24" fill="#e8f0fa" stroke="#1f5fa8"/><text x="22" y="278">6  Polarization</text>
+  </g>
+  <rect x="270" y="32" width="420" height="140" fill="#0b1020" stroke="#8a93a3"/>
+  <text x="480" y="105" text-anchor="middle" font-size="11" fill="#9aa6bd">the image (click a pixel)</text>
+  <rect x="270" y="176" width="420" height="22" fill="#fff" stroke="#8a93a3"/><text x="480" y="191" text-anchor="middle" font-size="9.5" fill="#5a6475">colour legend</text>
+  <rect x="270" y="202" width="420" height="58" fill="#fff" stroke="#8a93a3"/>
+  <polyline points="285,250 330,236 380,226 430,232 480,214 530,220 590,206 650,212" fill="none" stroke="#1f5fa8" stroke-width="1.6"/>
+  <text x="285" y="214" font-size="9.5" fill="#5a6475">spectrum of the clicked pixel</text>
+  <rect x="270" y="264" width="420" height="26" fill="#f1f3f6" stroke="#8a93a3"/><text x="278" y="281" font-size="9.5" fill="#5a6475" font-family="Consolas, monospace">statistics of the image</text>
+</svg>
+<figcaption>Settings on the left (scrollable), the result on the right: the image, its legend, the spectrum plot and a box of statistics.</figcaption>
+</figure>
+
+<h2>4.1&ensp;The buttons</h2>
+<table class="free">
+  <tr><td>Open&hellip;</td><td>Choose a raw result <code>&lt;name&gt;.npy</code>. Its companion files in the same folder are read too.</td></tr>
+  <tr><td>Save image&hellip;</td><td>Saves the picture as it is now as a PNG, and next to it a <code>.json</code> file with the settings that made it.</td></tr>
+  <tr><td>Save linear data&hellip;</td><td>Saves the values after white balance, gains, normalisation, gain and saturation, but before the display curve, as a <code>.npy</code> with the blue, green and red channels, plus a <code>.json</code> of the settings. If the result has polarization data, a polarization <code>.npy</code> is saved too.</td></tr>
+  <tr><td>Save settings&hellip;</td><td>Writes <code>processing.json</code>, the same file the playground's Process tabs make.</td></tr>
+  <tr><td>Load settings&hellip;</td><td>Reads a <code>processing.json</code> into the window.</td></tr>
+  <tr><td>Process many&hellip;</td><td>Applies the settings to a whole run (&sect;4.4).</td></tr>
+</table>
+<p>Every change in a group updates the image at once. Under the buttons a line tells you what was opened. A red message appears when something does not fit, for example a choice that needs wavelengths a result does not have.</p>
+
+<h2>4.2&ensp;The six groups</h2>
+
+<h3>1&ensp;What the numbers are</h3>
+<table>
+  <tr><th>Control</th><th>What it does</th></tr>
+  <tr><td>Quantity</td><td><b>Reflectance</b> (the sun's spectrum divided out), <b>Radiance</b> (the sun's spectrum kept; in W m<sup>&minus;2</sup> &micro;m<sup>&minus;1</sup> sr<sup>&minus;1</sup>), or <b>Digital number</b> (what the CloudCT camera would record: G<sub>eff</sub> &times; L<sub>eff</sub> &times; exposure).</td></tr>
+  <tr><td>Sun zenith</td><td>[deg] Used for the radiance. A raw result that records its own sun zenith (in its <code>_radiance.json</code>) uses that.</td></tr>
+  <tr><td>Responsivity G<sub>eff</sub></td><td>The camera's radiometric responsivity (starts at 18.3 DN/(W m<sup>&minus;2</sup> sr<sup>&minus;1</sup> s)). For digital numbers only.</td></tr>
+  <tr><td>Exposure time</td><td>[s] For digital numbers only.</td></tr>
+</table>
+
+<h3>2&ensp;How the channels are made</h3>
+<table>
+  <tr><th>Choice of Channels</th><th>Meaning</th></tr>
+  <tr><td>As simulated</td><td>The channels the simulation made.</td></tr>
+  <tr><td>Gaussian filters</td><td>Rebuild blue, green and red as Gaussian filters. Set each filter's <b>centre</b> and <b>width (FWHM)</b> in nm (start at 460/70, 540/80, 610/90).</td></tr>
+  <tr><td>Response file</td><td>Rebuild them from a CSV with the columns <code>nm, blue, green, red</code> (a header line is skipped). Choose it with <span class="b">Choose&hellip;</span>.</td></tr>
+  <tr><td>MODIS Terra / Aqua response</td><td>Rebuild them as the MODIS bands b03, b04, b01.</td></tr>
+  <tr><td>CloudCT camera response</td><td>One gray channel with the CloudCT camera's response.</td></tr>
+</table>
+<div class="note"><span class="label">Needs the wavelengths</span>
+<p>All the rebuilt options need the per-wavelength data (<code>&lt;name&gt;_spectral.npz</code>), which only the <b>grid</b> band sets save. That is the reason to simulate a grid when you want to choose the filters afterwards.</p></div>
+
+<h3>3&ensp;Colour</h3>
+<table>
+  <tr><th>Control</th><th>What it does</th></tr>
+  <tr><td>White balance</td><td><b>None</b>; <b>Divide out the sun's colour</b> (radiance only); <b>Gray world</b> (makes the channel means equal).</td></tr>
+  <tr><td>Channel gains</td><td>A multiplier for blue, green and red.</td></tr>
+  <tr><td>Normalise, Percentile</td><td><b>The percentile becomes 1</b> scales the picture so that this share of the pixels is below 1 (starts at 99.5&nbsp;%). Switching to radiance turns it on, since radiances are far above 1.</td></tr>
+  <tr><td>Gain</td><td>A brightness multiplier.</td></tr>
+  <tr><td>Saturation</td><td>0 is gray, 1 is as it is, above 1 gives more colour.</td></tr>
+</table>
+
+<h3>4&ensp;Display</h3>
+<table>
+  <tr><th>Control</th><th>What it does</th></tr>
+  <tr><td>Highlights</td><td><b>Clip at 1</b>, or <b>Roll off</b> (x / (1 + x)), which keeps bright clouds from saturating but darkens the midtones.</td></tr>
+  <tr><td>Tone curve, Gamma</td><td><b>Gamma</b> (starts at 1.8, the value the playground's pictures use), <b>sRGB</b> or <b>Linear</b>.</td></tr>
+  <tr><td>Show</td><td>The colour image, or one channel only.</td></tr>
+</table>
+
+<h3>5&ensp;Spectrum plot</h3>
+<p>Tick <b>Plot reflectance (or radiance) against wavelength</b>. <b>Click a pixel</b> in the image (or type its x and y) to see that pixel's values at the simulated wavelengths, with each channel's value over the wavelengths it covers. A wavelength that got few photons is noisy. It needs the per-wavelength data of a grid band set.</p>
+
+<h3>6&ensp;Polarization</h3>
+<table>
+  <tr><th>Control</th><th>What it does</th></tr>
+  <tr><td>Show</td><td>The image above, the <b>DoLP</b> map (degree of linear polarization, 0&ndash;100&nbsp;%) or the <b>AoLP</b> map (angle, &minus;90 to 90&deg;, from the meridian plane of the viewing direction).</td></tr>
+  <tr><td>Of the channel</td><td>Which channel the map is of.</td></tr>
+  <tr><td>DoLP full scale</td><td>[%] The top of the DoLP colour scale; 0 uses the largest value in the image.</td></tr>
+  <tr><td>Plot (group 5)</td><td>What the spectrum plot shows for the clicked pixel: the reflectance (or radiance), the DoLP or the AoLP.</td></tr>
+</table>
+<p>If a result has no polarization data, a note in this group says so.</p>
+
+<h2>4.3&ensp;Reading the result</h2>
+<p>Under the image is a colour legend: the grey ramp that the values go through, so you can read what a brightness stands for. The box below the plot gives, for each channel, the minimum, median, 99th percentile and maximum of the values before the tone curve, and the share of pixels above 1. Use it to choose a good percentile for <b>Normalise</b>.</p>
+
+<h2>4.4&ensp;Process many</h2>
+<p>When the settings look right, <span class="b">Process many&hellip;</span> applies them to a whole run.</p>
+<table>
+  <tr><th>Section</th><th>Control</th></tr>
+  <tr><td>Raw results</td><td><span class="b">Take</span>: <b>A run folder</b> (searched with its subfolders; set it with <span class="b">Browse&hellip;</span>) or <b>Chosen raw results</b> (<span class="b">Choose raw results&hellip;</span>). A list shows what was found.</td></tr>
+  <tr><td>Processing</td><td><span class="b">Settings</span>: <b>The settings of this window</b>, or <b>A settings file (processing.json)</b>. <span class="b">Normalise over</span>: <b>The same for all images</b> (one level for the whole run, so the images can be compared) or <b>Each image on its own</b>. The sun zenith is each result's own.</td></tr>
+  <tr><td>Output</td><td>The output <span class="b">Folder</span> (starts as <code>processed/&lt;run name&gt;</code>), and what to <span class="b">Save</span> for each raw result: <b>Image (PNG)</b>, <b>Linear data (.npy)</b>, <b>DoLP map</b>, <b>AoLP map</b>.</td></tr>
+</table>
+<p>Click <span class="b">Process</span> to start; a progress bar counts the results and <span class="b">Stop</span> ends it. The run folder's subfolders are kept in the output, and <code>processing.json</code> is written beside the images, so you can always see how a set of images was made. A report lists any result that failed; the others still finish.</p>
+<div class="note"><span class="label">Same thing without a window</span>
+<p><code>swac process processing.json --input runs/my_run --output processed/my_run</code> does the same on a server. Add <code>--overwrite</code> to process again results that are already done.</p></div>
+
+<!-- ============================ 5 ============================ -->
+<h1 class="cont">5&ensp;Recipes</h1>
+
+<h2>A clear-sky view of the sea</h2>
+<ol>
+  <li><span class="b">Image</span> tab: <span class="b">Surface</span> <b>ocean</b>, <span class="b">Wind speed</span> as you like.</li>
+  <li><span class="b">Cloud, sea</span> tab: <span class="b">Cloud</span> <b>none</b>, tick <span class="b">Sea water body</span>, choose a <span class="b">Water model</span>.</li>
+  <li>The image is uniform, so a <b>Tiny</b> resolution is enough. Click <span class="b">Render</span>.</li>
+</ol>
+
+<h2>Many clouds, one scenario</h2>
+<ol>
+  <li><span class="b">Cloud, sea</span>: <span class="b">Cloud</span> <b>bomex</b>, <span class="b">BOMEX clouds</span> <b>3: A folder</b>, set the folder and pattern.</li>
+  <li>Check the count line; pick a <span class="b">Preview cloud</span> and try <span class="b">Render</span> on it at a small resolution.</li>
+  <li><span class="b">Save scenario&hellip;</span>, copy it to the server, and run <code>swac simulate scenario.json --bomex-dir &lt;the server's folder&gt;</code>.</li>
+  <li>Process the run folder with <span class="b">Process many&hellip;</span> and <b>The same for all images</b>, so the pictures are comparable.</li>
+</ol>
+
+<h2>Choose the colour filters after simulating</h2>
+<ol>
+  <li><span class="b">Image</span> tab: <span class="b">Band set</span> <b>grid</b>, with a <span class="b">Grid step</span> that suits you.</li>
+  <li>After the simulation, open a result in the processing window. In group 2 try <b>Gaussian filters</b> or the <b>MODIS</b> responses and change the centres to see the effect, with no new simulation.</li>
+</ol>
+
+<h2>Look at polarization</h2>
+<ol>
+  <li>Open a result with polarization data. In group 6 set <span class="b">Show</span> to <b>DoLP</b> and choose a channel; adjust <span class="b">DoLP full scale</span>.</li>
+  <li>Click a pixel and set <span class="b">Plot (group 5)</span> to <b>DoLP</b> to see how it changes with wavelength.</li>
+</ol>
+
+<h2>See what the pointing error does</h2>
+<ol>
+  <li><span class="b">Pointing</span> tab: tick <span class="b">Enable</span>, choose a <span class="b">Preset</span>.</li>
+  <li>Click <span class="b">Render</span> several times: each draws fresh errors. The line at the bottom of the tab gives the expected error on the ground.</li>
+  <li><span class="b">New Monte-Carlo run</span> starts a new set of biases.</li>
+</ol>
+
+<!-- ============================ 6 ============================ -->
+<h1 class="cont">6&ensp;When something goes wrong</h1>
+
+<table class="free">
+  <tr><th>You see</th><th>Why, and what to do</th></tr>
+  <tr><td><code>No module named 'mayavi'</code>, or a message that a package is not installed</td><td>The window's packages are an optional part of the install. Run <code>pip install -e ".[playground]"</code> (or <code>".[processing]"</code>, or <code>".[gui]"</code> for both). <code>swac check</code> lists what is missing.</td></tr>
+  <tr><td><code>'QSignalMapper' object has no attribute 'mapped'</code></td><td>The playground ran on PyQt6; it needs PyQt5. <code>.[playground]</code> installs it and <code>swac playground</code> selects it. If you still see this, check that <code>QT_API</code> is not set to a Qt 6 value.</td></tr>
+  <tr><td>"Could not get the Earth texture"</td><td>This computer cannot reach the web page that has the Earth picture (a firewall, proxy or VPN). Only the look of the 3D scene is affected: the Earth is a plain sphere. Set <code>HTTPS_PROXY</code>, try another network, or put a world map in the cache folder as <code>~/.swac/earth_texture.jpg</code> (mirrored left to right).</td></tr>
+  <tr><td><b>Render failed</b> in the status line</td><td>The text says why. The usual causes are no NVIDIA GPU, SMART-G not installed or too old, or SMART-G's auxiliary data missing (<code>swac auxdata</code>). The rest of the window keeps working. Run <code>swac check --for simulate</code>.</td></tr>
+  <tr><td>"No file matches." or "not on this computer"</td><td>The BOMEX folder or pattern does not match files here. If the files are on the server, that is fine; otherwise correct the folder.</td></tr>
+  <tr><td>A red message in the processing window about wavelengths</td><td>The chosen <b>Channels</b> need <code>&lt;name&gt;_spectral.npz</code>, which only the grid band sets save. Choose <b>As simulated</b>, or simulate with a grid band set.</td></tr>
+  <tr><td>The window does not open on a server</td><td>The windows need a screen. Use the playground on your own computer, and the command-line steps (<code>swac simulate</code>, <code>swac process</code>) on the server.</td></tr>
+  <tr><td>"the BOMEX folder &hellip; does not exist" on Linux, with a Windows path</td><td>Give the server's own folder: <code>swac simulate scenario.json --bomex-dir /path/to/bomex</code>.</td></tr>
+</table>
+
+<!-- ============================ 7 ============================ -->
+<h1 class="cont">7&ensp;Reference: files and names</h1>
+
+<h2>The files</h2>
+<table class="free">
+  <tr><th>File</th><th>Made by</th><th>Used by</th></tr>
+  <tr><td><code>scenario.json</code></td><td>Playground, <span class="b">Save scenario&hellip;</span></td><td><code>swac simulate</code>; the playground (<code>swac playground scenario.json</code>)</td></tr>
+  <tr><td><code>processing.json</code></td><td>Playground (<span class="b">Save processing settings&hellip;</span>) or processing window (<span class="b">Save settings&hellip;</span>)</td><td><code>swac process</code>; both windows (<span class="b">Load&hellip;</span>)</td></tr>
+  <tr><td><code>runs/&lt;run&gt;/&hellip;</code></td><td><code>swac simulate</code></td><td>the processing window; <code>swac process</code></td></tr>
+  <tr><td><code>processed/&lt;run&gt;/&hellip;</code></td><td>the processing window (Process many) or <code>swac process</code></td><td>you</td></tr>
+  <tr><td><code>playground_images/</code></td><td>the playground's <span class="b">Render</span></td><td>the processing window</td></tr>
+  <tr><td><code>~/.swac/</code></td><td>SWaC</td><td>the cache: orbital elements, Earth picture, cloud files built from BOMEX, SMART-G's data</td></tr>
+</table>
+
+<h2>The commands</h2>
+<table class="free">
+  <tr><td><code>swac playground [scenario.json]</code></td><td>Open the playground.</td></tr>
+  <tr><td><code>swac simulate scenario.json</code></td><td>Simulate every cloud the scenario names. Results go to <code>runs/&lt;the scenario's name&gt;</code>. Options: <code>--output</code>, <code>--bomex-dir</code>, <code>--cloud-cache</code>, <code>--clouds-only</code>, <code>--overwrite</code>.</td></tr>
+  <tr><td><code>swac process-gui [raw.npy]</code></td><td>Open the processing window.</td></tr>
+  <tr><td><code>swac process processing.json --input RUN</code></td><td>Process raw results without a window.</td></tr>
+  <tr><td><code>swac auxdata</code></td><td>Download SMART-G's auxiliary data (about 0.5 GB), once.</td></tr>
+  <tr><td><code>swac check [--for PART &hellip;]</code></td><td>Report what this computer is ready for, and what to install.</td></tr>
+</table>
+
+<h2>More</h2>
+<p>The full pipeline guide, with the command line in detail, is <code>docs/SWAC_PIPELINES.pdf</code>. The installation steps are in the repository's <code>README.md</code>. SMART-G itself is described at <code>github.com/hygeos/smartg</code>.</p>
+
+</body>
+</html>
