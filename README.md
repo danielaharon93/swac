@@ -5,7 +5,8 @@ SWaC simulates what a CloudCT satellite camera sees: a scene defined in a window
 processed into images. It is an independent wrapper around SMART-G, not part of SMART-G or of the CloudCT
 mission's own software.
 
-The full guide is [docs/SWAC_PIPELINES.pdf](docs/SWAC_PIPELINES.pdf).
+The full guide is [docs/SWAC_PIPELINES.pdf](docs/SWAC_PIPELINES.pdf). How to use the two windows is in the
+[GUI user manual](docs/SWAC_GUI_manual.pdf).
 
 ## The three steps
 
@@ -141,8 +142,10 @@ Example settings files are in [configs/](configs/).
 
 ## What else is in here
 
-- `docs/`: this guide (`SWAC_PIPELINES.pdf`), the playground's manual and the processing window's guide. The
-  last two were written for the scripts SWaC grew out of and still name them (`smartg_playground.py`,
-  `process_reflectance_gui.py`); the windows are the same.
+- `docs/`: this guide (`SWAC_PIPELINES.pdf`); the GUI user manual (`SWAC_GUI_manual.pdf`) for the playground and
+  the processing window, with its HTML source in `gui_manual/`; and the playground's manual and the processing
+  window's guide (`SMARTG_Playground_manual.pdf`, `PROCESS_REFLECTANCE_GUI.pdf`). The last two were written for the
+  scripts SWaC grew out of and still name them (`smartg_playground.py`, `process_reflectance_gui.py`); the GUI
+  user manual describes the windows as they are now.
 - `src/swac/data/`: the CloudCT camera's spectral response, the MODIS Terra and Aqua responses, and measured sea
   spectra (MOBY, NOMAD), each with its source.
