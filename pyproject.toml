@@ -4,7 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "swac"
-version = "0.1.0"
+# The experimental branch smartg-2.1: the sea's 3D ocean under a cloud, with SMART-G 2.1.0 (yanked on PyPI).
+version = "0.2.0.dev0"
 description = "SWaC: a SMART-G wrapper for CloudCT - define a scene, simulate it with SMART-G on BOMEX clouds, and process the results into images"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -120,6 +120,13 @@ WATER_MEASURED = "measured"
 # polarization from the sea surface), but SMART-G's 3D mode accepts it, so it works with a cloud.
 WATER_MATTE = "matte"
 WATER_MODELS = (WATER_CHLOROPHYLL, WATER_MEASURED, WATER_MATTE)
+# With a cloud, water_model "chlorophyll" is SMART-G's 3D ocean (Water3D, SMART-G 2.1.0+): the
+# rough sea (glint, Fresnel reflection and its polarization) over a water body of uniform depth
+# under the whole scene. The default is a deep sea with a black floor, which is close to the
+# bottomless sea of the clear-sky render; a shallow sea shows its floor (`seafloor_albedo`).
+DEFAULT_WATER_DEPTH_M = 1000.0
+MAX_WATER_DEPTH_M = 10000.0
+DEFAULT_SEAFLOOR_ALBEDO = 0.0
 # The offset stands for the sky light the real sea reflects, which pi * Rrs leaves out. It is the
 # constant that made the matte sea match the full model ("measured") in the three MODIS bands, for
 # the sun zenith 39 deg, view zenith 13 deg geometry of the test pixel (see theory/SMARTG_sea_model.pdf):
@@ -724,7 +731,9 @@ class Environment:
     a water column of pure water and chlorophyll-bearing particles
     (`chlorophyll_mg_m3`), so the sea has its water-leaving light (its colour). With
     `water_model` "measured" the colour is instead that of the measured spectrum in
-    `sea_spectrum_file` (see load_sea_spectrum()), and the chlorophyll is not used."""
+    `sea_spectrum_file` (see load_sea_spectrum()), and the chlorophyll is not used.
+    `water_depth_m` and `seafloor_albedo` are the depth and the floor of the 3D ocean that
+    water_model "chlorophyll" uses under a cloud (see build_water_3d())."""
 
     aerosol_model: str = AEROSOL_NONE
     aod_550: float = DEFAULT_AOD_550
@@ -737,6 +746,8 @@ class Environment:
     water_model: str = WATER_CHLOROPHYLL
     sea_spectrum_file: str = DEFAULT_SEA_SPECTRUM_FILE  # relative: see paths.data_file()
     matte_offset: float | None = None  # water_model "matte": the albedo offset, None = MATTE_OFFSET
+    water_depth_m: float = DEFAULT_WATER_DEPTH_M
+    seafloor_albedo: float = DEFAULT_SEAFLOOR_ALBEDO
     # True: no atmosphere at all (no air molecules, gases or aerosol): the sun lights the surface
     # directly and the sensor sees it without path radiance or attenuation. Clear sky only.
     no_atmosphere: bool = False
@@ -848,6 +859,45 @@ def build_ocean(surface: str, wind_speed_ms: float, environment: Environment | N
             return sea, build_sea_reflector(environment.sea_spectrum_file)
         return sea, Water1D(comp=[HydrosolPR(chl=environment.chlorophyll_mg_m3)])
     return build_surface(surface, wind_speed_ms), None
+
+
+def build_water_3d(wind_speed_ms: float, environment: Environment, x_bounds_km, y_bounds_km):
+    """(surface, water) for the sea under a cloud, water_model "chlorophyll": the rough sea
+    that also transmits (sur=3), for the glint and the Fresnel reflection with its
+    polarization, over SMART-G's 3D ocean (Water3D, SMART-G 2.1.0+) for the sea's colour.
+
+    The ocean is one column of uniform depth `environment.water_depth_m` and one water class
+    (pure water and chlorophyll-bearing particles, `chlorophyll_mg_m3`, over a Lambertian floor
+    of albedo `seafloor_albedo`), spanning the cloud domain (`x_bounds_km`, `y_bounds_km`, the
+    edges of the cloud's grid) and extended far beyond it on every side (Water3D's `extend`,
+    1000 km), so the sea is the same everywhere. The water is homogeneous, so one layer is
+    enough."""
+    from smartg.albedo import AlbedoCst
+    from smartg.surface import RoughSurface
+    from smartg import water as smartg_water
+
+    if not hasattr(smartg_water, "Water3D"):
+        raise NotImplementedError(
+            "The sea's water body under a cloud needs SMART-G's 3D ocean (Water3D), which this SMART-G has not: "
+            "install smartg==2.1.0 (the experimental SWaC branch smartg-2.1), or use water_model 'matte'."
+        )
+    water_class = smartg_water.Water1D(
+        comp=[smartg_water.HydrosolPR(chl=environment.chlorophyll_mg_m3)],
+        alb=AlbedoCst(environment.seafloor_albedo),
+    )
+    depth = float(environment.water_depth_m)
+    x = np.array([float(x_bounds_km[0]), float(x_bounds_km[-1])])
+    y = np.array([float(y_bounds_km[0]), float(y_bounds_km[-1])])
+    water = smartg_water.Water3D(
+        depth=np.full((1, 1), depth),
+        x=x,
+        y=y,
+        water=np.zeros((1, 1), dtype=int),
+        classes=[water_class],
+        z=np.array([0.0, depth]),
+    )
+    sea = RoughSurface(wind=wind_speed_ms, sur=3, wave_shadow=True)
+    return sea, water
 
 
 @dataclass(frozen=True)
@@ -994,15 +1044,25 @@ def build_scene_3d(
         field["z_bounds"].values,
         **grid_kwargs,
     )
-    if environment is not None and environment.water_body and environment.water_model != WATER_MATTE:
+    water_3d = (
+        surface == SURFACE_OCEAN and environment is not None and environment.water_body
+        and environment.water_model == WATER_CHLOROPHYLL
+    )
+    if (surface == SURFACE_OCEAN and environment is not None and environment.water_body
+            and environment.water_model == WATER_MEASURED):
         raise NotImplementedError(
-            "The water body of the sea is not supported in the 3D render: SMART-G's 3D mode failed with it "
-            "(KeyError 'iabs_oc'). Use water_model 'matte' for a sea colour with a cloud, or a cloud-free scene "
-            "for the water body."
+            "water_model 'measured' is not supported with a cloud: SMART-G's 3D ocean (Water3D) holds pure water "
+            "and chlorophyll-bearing particles, not a measured reflectance spectrum. Use water_model 'chlorophyll' "
+            "(the 3D ocean) or 'matte' with a cloud."
         )
     atm_1d = build_atmosphere_1d(lat_deg, environment)
     atmosphere = Atm3D(atm_1d=atm_1d, grid_3d=grid_3d, comp_3d=[cloud_3d])
-    surface, water = build_ocean(surface, wind_speed_ms, environment)
+    if water_3d:
+        surface, water = build_water_3d(
+            wind_speed_ms, environment, field["x_bounds"].values, field["y_bounds"].values
+        )
+    else:
+        surface, water = build_ocean(surface, wind_speed_ms, environment)
     return spectrum.run_wavelength, atmosphere, surface, grid_3d, water
 
 
@@ -1538,7 +1598,8 @@ class PlaygroundConfig:
     water_vapour_g_cm2: float | None = None
     surface_pressure_hpa: float | None = None
     # The sea's water body (Environment.water_body, `chlorophyll_mg_m3`): only with the
-    # ocean surface and no cloud (cloud_source "none"), see validate().
+    # ocean surface. With a cloud, "measured" is not available, and "chlorophyll" is the 3D
+    # ocean (SMART-G 2.1.0+, see build_water_3d()), see validate().
     water_body: bool = False
     chlorophyll_mg_m3: float = DEFAULT_CHLOROPHYLL_MG_M3
     # How the water body is represented (see WATER_MODELS): "chlorophyll", or "measured": the
@@ -1550,6 +1611,10 @@ class PlaygroundConfig:
     # reflects), the same at every wavelength; None: MATTE_OFFSET, fitted for a clear sky.
     # About 0.02-0.03 suits an overcast sky (see theory/SMARTG_sea_model.pdf).
     matte_offset: float | None = None
+    # water_model "chlorophyll" with a cloud only (the 3D ocean): the depth of the sea (m) and the
+    # albedo of its floor. The default, a deep sea with a black floor, is close to a bottomless sea.
+    water_depth_m: float = DEFAULT_WATER_DEPTH_M
+    seafloor_albedo: float = DEFAULT_SEAFLOOR_ALBEDO
     # True: no atmosphere at all (see Environment.no_atmosphere); the aerosol, gas and pressure
     # settings are then ignored. Clear sky only (cloud_source "none"), see validate().
     no_atmosphere: bool = False
@@ -1603,6 +1668,8 @@ class PlaygroundConfig:
             water_model=self.water_model,
             sea_spectrum_file=self.sea_spectrum_file,
             matte_offset=self.matte_offset,
+            water_depth_m=self.water_depth_m,
+            seafloor_albedo=self.seafloor_albedo,
             no_atmosphere=self.no_atmosphere,
         )
 
@@ -1647,11 +1714,15 @@ class PlaygroundConfig:
             raise ValueError(f"water_model must be one of {WATER_MODELS}, not {self.water_model!r}")
         if self.water_body and self.surface != SURFACE_OCEAN:
             raise ValueError("water_body needs the ocean surface")
-        if self.water_body and self.cloud_source != CLOUD_NONE and self.water_model != WATER_MATTE:
+        if self.water_body and self.cloud_source != CLOUD_NONE and self.water_model == WATER_MEASURED:
             raise ValueError(
-                "with a cloud the water body needs water_model 'matte': SMART-G's 3D mode cannot hold "
-                f"the water column of the sea ('{self.water_model}' needs cloud_source 'none')"
+                "with a cloud the water body needs water_model 'chlorophyll' (the 3D ocean, SMART-G 2.1.0+) "
+                "or 'matte': SMART-G's 3D ocean cannot hold a measured spectrum ('measured' needs cloud_source 'none')"
             )
+        if not 0.0 < self.water_depth_m <= MAX_WATER_DEPTH_M:
+            raise ValueError(f"water_depth_m must be in (0, {MAX_WATER_DEPTH_M:g}]")
+        if not 0.0 <= self.seafloor_albedo <= 1.0:
+            raise ValueError("seafloor_albedo must be in [0, 1]")
         if self.matte_offset is not None and not 0.0 <= self.matte_offset <= 0.1:
             raise ValueError("matte_offset must be in [0, 0.1] or null")
         if self.water_body and self.water_model in (WATER_MEASURED, WATER_MATTE):
@@ -1994,6 +2065,10 @@ class PlaygroundSimulation:
                 suffix += f"_{config.water_model}-{Path(config.sea_spectrum_file).stem}"
             elif config.water_body:
                 suffix += f"_chl{config.chlorophyll_mg_m3:g}"
+                if config.cloud_source != CLOUD_NONE and (
+                    config.water_depth_m != DEFAULT_WATER_DEPTH_M or config.seafloor_albedo != DEFAULT_SEAFLOOR_ALBEDO
+                ):
+                    suffix += f"_depth{config.water_depth_m:g}m-floor{config.seafloor_albedo:g}"
         if config.no_atmosphere:
             return suffix + "_noatm"
         if config.aerosol_model != AEROSOL_NONE:

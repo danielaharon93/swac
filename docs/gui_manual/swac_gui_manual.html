@@ -331,9 +331,11 @@ swac process-gui result.npy     # ... with a raw result already open</pre>
 <p>Shown when <span class="b">Surface</span> (Image tab) is <b>ocean</b>.</p>
 <table>
   <tr><th>Control</th><th>What it does</th></tr>
-  <tr><td>Sea water body</td><td>Gives the sea its own colour (light leaving the water). With a cloud only the <b>matte</b> model works, because SMART-G's 3D mode cannot hold a water body; with a clear sky the other models cost more run time.</td></tr>
-  <tr><td>Water model</td><td><b>chlorophyll</b>: a column of water with chlorophyll. <b>measured</b>: a reflector under the surface with a measured spectrum (quicker). <b>matte</b>: the same spectrum as a flat matte surface, with no glint and no sea-surface polarization; the only one that works with a cloud.</td></tr>
+  <tr><td>Sea water body</td><td>Gives the sea its own colour (light leaving the water). With a cloud, <b>chlorophyll</b> (the 3D ocean, experimental) and <b>matte</b> work; with a clear sky, all three models work, and the ones other than <b>matte</b> cost more run time.</td></tr>
+  <tr><td>Water model</td><td><b>chlorophyll</b>: a column of water with chlorophyll; with a cloud, SMART-G 2.1.0's 3D ocean, which keeps the glint and the sea-surface polarization. <b>measured</b>: a reflector under the surface with a measured spectrum (quicker; clear sky only). <b>matte</b>: the same spectrum as a flat matte surface, with no glint and no sea-surface polarization.</td></tr>
   <tr><td>Chlorophyll</td><td>[mg/m&sup3;, starts at 0.05] About 0.03&ndash;0.1 in clear open ocean. <b>chlorophyll</b> model only.</td></tr>
+  <tr><td>Sea depth</td><td>[m, starts at 1000] With a cloud and the <b>chlorophyll</b> model: the depth of the 3D ocean, the same everywhere. Deep, with a black floor, is close to a bottomless sea.</td></tr>
+  <tr><td>Seafloor albedo</td><td>[0&ndash;1, starts at 0] With a cloud and the <b>chlorophyll</b> model: the floor of the 3D ocean (about 0.3 for sand). It only shows in a shallow, clear sea.</td></tr>
   <tr><td>Sea spectrum (CSV)</td><td>Wavelength in nm and Rrs in 1/sr, one pair per line. The default is a very clear-water spectrum measured by MOBY off Hawaii.</td></tr>
   <tr><td>Matte offset</td><td>The albedo added to &pi; &times; Rrs for the sky light a real sea reflects. 0 uses values fitted for a clear sky (0.003&ndash;0.010); about 0.02&ndash;0.03 suits an overcast sky.</td></tr>
 </table>
@@ -528,6 +530,14 @@ swac process-gui result.npy     # ... with a raw result already open</pre>
   <li><span class="b">Image</span> tab: <span class="b">Surface</span> <b>ocean</b>, <span class="b">Wind speed</span> as you like.</li>
   <li><span class="b">Cloud, sea</span> tab: <span class="b">Cloud</span> <b>none</b>, tick <span class="b">Sea water body</span>, choose a <span class="b">Water model</span>.</li>
   <li>The image is uniform, so a <b>Tiny</b> resolution is enough. Click <span class="b">Render</span>.</li>
+</ol>
+
+<h2>A cloud over a coloured, glinting sea (experimental)</h2>
+<p>Needs SWaC's <code>smartg-2.1</code> branch and SMART-G 2.1.0, a version that is yanked on PyPI; the results are not validated yet.</p>
+<ol>
+  <li><span class="b">Image</span> tab: <span class="b">Surface</span> <b>ocean</b>, <span class="b">Wind speed</span> as you like.</li>
+  <li><span class="b">Cloud, sea</span> tab: a cloud (<b>bundled</b> or <b>bomex</b>), tick <span class="b">Sea water body</span>, <span class="b">Water model</span> <b>chlorophyll</b>, then set <span class="b">Chlorophyll</span>, <span class="b">Sea depth</span> and <span class="b">Seafloor albedo</span>.</li>
+  <li>Save the scenario and run it on the server; <code>python scripts/test_water3d.py scenario.json</code> compares it with the rough sea alone and the matte sea.</li>
 </ol>
 
 <h2>Many clouds, one scenario</h2>

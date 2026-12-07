@@ -103,6 +103,13 @@ def check(parts: list[str] | None = None) -> int:
                   'and `pip install "smartg>=2.0.6"` in it.')
         else:
             print('           Update it: pip install -U "smartg>=2.0.6" (or install from its master branch).')
+    parts_of_version = version.split(".") if version else []
+    if len(parts_of_version) >= 2 and all(p.isdigit() for p in parts_of_version[:2]):
+        if (int(parts_of_version[0]), int(parts_of_version[1])) >= (2, 1):
+            print("  3D ocean (the sea's water body under a cloud): available (experimental, SMART-G 2.1)")
+        else:
+            print("  3D ocean (the sea's water body under a cloud): not in this SMART-G; it needs "
+                  '`uv pip install "smartg==2.1.0"` (yanked on PyPI, experimental). The other features work.')
     gpu = _gpu() or ("none found (no nvidia-smi, or no driver): fine for the playground without Render, "
                      "for processing and for --clouds-only")
     print("  NVIDIA GPU: " + gpu)

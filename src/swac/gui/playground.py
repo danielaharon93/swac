@@ -102,6 +102,9 @@ from swac.core import (
     GUI_DEFAULT_WATER_VAPOUR_G_CM2,
     DEFAULT_CHLOROPHYLL_MG_M3,
     DEFAULT_SEA_SPECTRUM_FILE,
+    DEFAULT_SEAFLOOR_ALBEDO,
+    DEFAULT_WATER_DEPTH_M,
+    MAX_WATER_DEPTH_M,
     DEFAULT_HG_G,
     DEFAULT_NOISE_PARAMS,
     DEFAULT_WIND_SPEED_MS,
@@ -214,6 +217,9 @@ class SmartgPlayground(HasTraits):
     water_model = Enum(list(WATER_MODELS))
     sea_spectrum_file = Str(DEFAULT_SEA_SPECTRUM_FILE)
     matte_offset = Float(0.0)  # water_model "matte": 0 means the clear-sky table (config: None)
+    # With a cloud, water_model "chlorophyll" is SMART-G's 3D ocean: its depth and floor.
+    water_depth_m = Range(1.0, MAX_WATER_DEPTH_M, DEFAULT_WATER_DEPTH_M, mode="text")
+    seafloor_albedo = Range(0.0, 1.0, DEFAULT_SEAFLOOR_ALBEDO, mode="text")
     no_atmosphere = Bool(False)  # clear sky only: no air, gases or aerosol at all
     # The BOMEX clouds (see swac.core.bomex_datasets()): one file, several files of one folder, or every
     # matching file of a folder. The preview cloud is the one the Render and Voxels per pixel buttons use.
@@ -458,9 +464,9 @@ class SmartgPlayground(HasTraits):
                         "water_body",
                         label="Sea water body",
                         tooltip=(
-                            "The sea has its own colour (water-leaving light). Needs the ocean surface. With a cloud only "
-                            "the 'matte' water model works (SMART-G's 3D mode cannot hold a water body); cloud-free, "
-                            "the other models cost more run time"
+                            "The sea has its own colour (water-leaving light). Needs the ocean surface. With a cloud the "
+                            "'chlorophyll' model is SMART-G's 3D ocean (SMART-G 2.1.0+, experimental) and 'measured' "
+                            "is not available; cloud-free, the models other than 'matte' cost more run time"
                         ),
                         enabled_when="surface == 'ocean'",
                     ),
@@ -470,6 +476,28 @@ class SmartgPlayground(HasTraits):
                         tooltip="Chlorophyll concentration of the water; about 0.03-0.1 in clear open ocean",
                         enabled_when="surface == 'ocean' and water_body and water_model == 'chlorophyll'",
                     ),
+                    Item(
+                        "water_depth_m",
+                        label="Sea depth (m)",
+                        tooltip=(
+                            "With a cloud (the 3D ocean): the depth of the sea, the same everywhere. "
+                            "Deep (the default, 1000 m) with a black floor is close to a bottomless sea"
+                        ),
+                        enabled_when=(
+                            "surface == 'ocean' and water_body and water_model == 'chlorophyll' and cloud_source != 'none'"
+                        ),
+                    ),
+                    Item(
+                        "seafloor_albedo",
+                        label="Seafloor albedo",
+                        tooltip=(
+                            "With a cloud (the 3D ocean): the albedo of the sea floor (0 black, about 0.3 sand). "
+                            "It only shows in a shallow, clear sea"
+                        ),
+                        enabled_when=(
+                            "surface == 'ocean' and water_body and water_model == 'chlorophyll' and cloud_source != 'none'"
+                        ),
+                    ),
                     visible_when="surface == 'ocean'",
                 ),
                 VGroup(
@@ -478,9 +506,10 @@ class SmartgPlayground(HasTraits):
                         label="Water model",
                         tooltip=(
                             "chlorophyll: a column of water with chlorophyll (the sea's colour follows from "
-                            "the concentration); measured: the sea has the colour of the spectrum in the file "
-                            "(a reflector under the surface; quicker); matte: the same spectrum as a flat matte "
-                            "surface (no glint, no sea-surface polarization), the only one that works with a cloud"
+                            "the concentration; with a cloud, SMART-G's 3D ocean, which keeps the glint and the "
+                            "sea-surface polarization); measured: the sea has the colour of the spectrum in the file "
+                            "(a reflector under the surface; quicker; cloud-free only); matte: the same spectrum as a "
+                            "flat matte surface (no glint, no sea-surface polarization)"
                         ),
                         enabled_when="surface == 'ocean' and water_body",
                     ),
@@ -1043,14 +1072,15 @@ class SmartgPlayground(HasTraits):
             ozone_dobson=self.ozone_dobson or None,
             water_vapour_g_cm2=self.water_vapour_g_cm2 or None,
             surface_pressure_hpa=self.surface_pressure_hpa or None,
-            # a ticked box that is hidden or greyed out (cloud, land) does not count
-            # a ticked box that is hidden or greyed out (land) does not count; with a cloud only the
-            # matte model is valid, validate() says so otherwise
+            # a ticked box that is hidden or greyed out (land) does not count; with a cloud the
+            # measured model is not valid, validate() says so
             water_body=self.water_body and self.surface == "ocean",
             chlorophyll_mg_m3=self.chlorophyll_mg_m3,
             water_model=self.water_model,
             sea_spectrum_file=self.sea_spectrum_file,
             matte_offset=self.matte_offset or None,
+            water_depth_m=self.water_depth_m,
+            seafloor_albedo=self.seafloor_albedo,
             no_atmosphere=self.no_atmosphere and self.cloud_source == "none",
             pointing_noise_enabled=self.pointing_noise_enabled,
             yaw_factor=self.yaw_factor,
@@ -1096,6 +1126,8 @@ class SmartgPlayground(HasTraits):
         self.water_model = config.water_model
         self.sea_spectrum_file = config.sea_spectrum_file
         self.matte_offset = config.matte_offset or 0.0
+        self.water_depth_m = config.water_depth_m
+        self.seafloor_albedo = config.seafloor_albedo
         self.no_atmosphere = config.no_atmosphere
         self.pointing_noise_enabled = config.pointing_noise_enabled
         self.yaw_factor = config.yaw_factor

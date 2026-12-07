@@ -8,6 +8,12 @@ mission's own software.
 The full guide is [docs/SWAC_PIPELINES.pdf](docs/SWAC_PIPELINES.pdf). How to use the two windows is in the
 [GUI user manual](docs/SWAC_GUI_manual.pdf).
 
+> **Experimental branch `smartg-2.1` (SWaC 0.2.0.dev0).** This branch is not an official release. It adds a sea
+> with both its colour and its glint and polarization under a 3D cloud, using SMART-G 2.1.0's 3D ocean
+> (`Water3D`). SMART-G 2.1.0 is yanked on PyPI ("Published too soon. Use 2.0.6 instead."), and SMART-G has tested
+> its 3D ocean only under a clear 3D atmosphere, not under a cloud. Treat its results as unvalidated. The official
+> SWaC is the `main` branch, with SMART-G 2.0.6. See [The 3D ocean (experimental)](#the-3d-ocean-experimental).
+
 ## The three steps
 
 | Step | Where | Command | Writes |
@@ -139,6 +145,34 @@ Earth texture of the 3D view, the cloud files built from BOMEX, and SMART-G's au
 `$SMARTG_DIR_AUXDATA` points elsewhere.
 
 Example settings files are in [configs/](configs/).
+
+## The 3D ocean (experimental)
+
+On this branch, with a cloud, the sea's water model **chlorophyll** is SMART-G's 3D ocean: the rough sea (glint,
+Fresnel reflection and its polarization) over a water body of pure water and chlorophyll-bearing particles, so the
+sea has its colour too. On `main`, only the **matte** model (colour, but no glint and no sea polarization) works
+with a cloud. The **measured** model is still cloud-free only.
+
+Install it on the computer that simulates (`git switch smartg-2.1` in the SWaC folder first):
+
+```
+uv pip install -e .
+uv pip install "smartg==2.1.0"        # yanked on PyPI: uv and pip warn, and install it because the version is named
+swac check --for simulate             # says whether the 3D ocean is available
+```
+
+In the playground: surface **ocean**, tick **Sea water body**, water model **chlorophyll**, and set the
+**Chlorophyll**, **Sea depth** and **Seafloor albedo**. The sea is the same everywhere, of uniform depth, and extends
+far beyond the cloud. The default (1000 m, black floor) is close to the bottomless sea of the clear-sky render; a
+shallow, clear sea shows its floor. In `scenario.json` these are `water_depth_m` and `seafloor_albedo`. A
+scenario saved on this branch names them, so `main` refuses it ("unknown config setting(s)").
+
+To check it on the GPU server, render your scenario's cloud over three seas (rough sea only, 3D ocean, matte sea)
+and compare their brightness and polarization:
+
+```
+python scripts/test_water3d.py scenario.json
+```
 
 ## What else is in here
 
