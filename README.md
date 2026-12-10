@@ -45,6 +45,13 @@ scenario's folder. A file without the droplet spectrum
 `<name>_radiance.json`, ...). Started again, a run skips the clouds already done (`--overwrite` renders them
 again). `--clouds-only` only builds the cloud files (no GPU needed).
 
+The cloud file holds the cloud's optical parameters (extinction and effective radius per cell), computed from the
+BOMEX droplet spectra. It is a compressed netCDF file in `~/.swac/generated_clouds` (`--cloud-cache` chooses
+another folder), a few MB for a full 512×512 field. Building it takes about 40 s for a full field. It is built
+once for each BOMEX file, extinction method and crop, and reused after that. The folder can be emptied at any
+time: the files are built again when needed. Cloud files of SWaC versions before the netCDF format (`.dat`) are
+not used any more and can be deleted.
+
 ### 3. Process
 
 In a window: `swac process-gui [<name>.npy]`. Open a raw result, change the settings and watch the image;
@@ -135,7 +142,8 @@ those are ready. If a command says a package is missing, it names the extra to i
   left-right (`ImageOps.mirror`) as `~/.swac/earth_texture.jpg`.
 
 What SWaC downloads or builds is kept in `~/.swac` (or `$SWAC_HOME`): the satellite's orbital elements, the
-Earth texture of the 3D view, the cloud files built from BOMEX, and SMART-G's auxiliary data unless
+Earth texture of the 3D view, the cloud files built from BOMEX (netCDF, in `generated_clouds`), and SMART-G's
+auxiliary data unless
 `$SMARTG_DIR_AUXDATA` points elsewhere.
 
 Example settings files are in [configs/](configs/).
