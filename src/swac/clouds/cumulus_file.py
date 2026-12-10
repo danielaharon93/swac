@@ -1,8 +1,16 @@
-"""Write a SMART-G 3D cloud file in the format of `cumulus.dat` from a cloud
-built by cloud_microphysics.py (the BOMEX dataset).
+"""Write a SMART-G 3D cloud file from a cloud built by cloud_microphysics.py
+(the BOMEX dataset), in either of two formats:
 
-The format (SMART-G's `read_i3rc_cloud()` reads it; see
-theory/cumulus_dat_format.pdf):
+- netCDF (`write_cloud_netcdf()`), the format SWaC caches its BOMEX clouds
+  in: the dense dataset `Cloud3D(ds=...)` takes, compressed, with ext and
+  reff stored as float32. It holds the same grid and values as the text
+  format below, and is much smaller and faster to load.
+- text, in the format of `cumulus.dat` (`build_cumulus_file()`), which
+  SMART-G's own `read_i3rc_cloud()` reads.
+
+`read_cloud_field()` reads either one into that dataset.
+
+The text format (see theory/cumulus_dat_format.pdf):
 
     line 1     free-text comment
     line 2     Nx Ny Nz flag
@@ -45,6 +53,12 @@ UNIFORM_TOL = 1e-4  # relative; the horizontal spacing must be uniform
 # voxels to zero; %g keeps significant digits and drops trailing zeros.
 EXT_FORMAT = "%.5g"
 REFF_FORMAT = "%.4g"
+# The netCDF format: the files whose name ends in NETCDF_SUFFIX. Most cells of a
+# cloud field are clear (0), which zlib compresses to almost nothing; float32
+# keeps ~7 significant digits, more than the text format's EXT_FORMAT.
+NETCDF_SUFFIX = ".nc"
+NETCDF_ENGINE = "netcdf4"
+NETCDF_FIELD_ENCODING = {"dtype": "float32", "zlib": True, "complevel": 4, "shuffle": True}
 
 
 @dataclass
@@ -144,8 +158,11 @@ def create_cumulus_file(path: str | Path, grid: CumulusGrid, comment: str = "") 
 
 
 def _check_field(cf: CumulusFile, values: np.ndarray, name: str) -> np.ndarray:
+    return _check_values(values, (cf.grid.nz_data, cf.grid.ny, cf.grid.nx), name)
+
+
+def _check_values(values: np.ndarray, expected: tuple[int, int, int], name: str) -> np.ndarray:
     values = np.asarray(values)
-    expected = (cf.grid.nz_data, cf.grid.ny, cf.grid.nx)
     if values.shape != expected:
         raise ValueError(f"{name} has shape {values.shape}, the file's grid needs (nz, ny, nx) = {expected}")
     if not np.isfinite(values).all() or (values < 0).any():
@@ -205,6 +222,94 @@ def build_cumulus_file(
     set_effective_radius(cf, optics.r_eff[zs, ys, xs])
     write_cells(cf)
     return cf
+
+
+def cloud_dataset(
+    optics: CloudOptics,
+    crop: tuple[slice, slice, slice] | None = None,
+    pad_top: bool = True,
+):
+    """The (optionally cropped) cloud as the dense dataset `Cloud3D(ds=...)`
+    takes: what `read_i3rc_cloud()` returns for the text file
+    `build_cumulus_file()` writes, without the rounding of its digits.
+
+    - ext(z, y, x): extinction coefficient [1/km] at the reference wavelength
+    - reff(z, y, x): effective radius [um]
+    - x_bounds, y_bounds, z_bounds: cell boundaries [km]; x and y centred on 0,
+      z from the ground, with the empty layers above the data (`pad_top`)
+
+    As in the text file, a cell is cloudy where both fields are positive, and
+    both are 0 elsewhere."""
+    import xarray as xr
+
+    zs, ys, xs = crop if crop is not None else (slice(None),) * 3
+    grid = grid_from_optics(optics, crop, pad_top)
+    data_shape = (grid.nz_data, grid.ny, grid.nx)
+    ext_data = _check_values(optics.beta[zs, ys, xs], data_shape, "extinction")
+    reff_data = _check_values(optics.r_eff[zs, ys, xs], data_shape, "effective radius")
+    cloudy = (ext_data > 0) & (reff_data > 0)
+
+    ext = np.zeros((grid.nz, grid.ny, grid.nx), np.float64)
+    reff = np.zeros_like(ext)
+    ext[: grid.nz_data] = np.where(cloudy, ext_data, 0.0)
+    reff[: grid.nz_data] = np.where(cloudy, reff_data, 0.0)
+
+    def centred_bounds(n: int, step_km: float) -> np.ndarray:  # as read_i3rc_cloud's grid
+        return np.linspace(-n * step_km / 2.0, n * step_km / 2.0, n + 1)
+
+    return xr.Dataset(
+        {"ext": (("z", "y", "x"), ext), "reff": (("z", "y", "x"), reff)},
+        coords={
+            "x_bounds": ("x_b", centred_bounds(grid.nx, grid.dx_km)),
+            "y_bounds": ("y_b", centred_bounds(grid.ny, grid.dy_km)),
+            "z_bounds": ("z_b", np.asarray(grid.z_bounds_km, np.float64)),
+        },
+    )
+
+
+def write_cloud_netcdf(
+    optics: CloudOptics,
+    path: str | Path,
+    crop: tuple[slice, slice, slice] | None = None,
+    comment: str = "",
+    pad_top: bool = True,
+):
+    """Write the (optionally cropped) cloud to a compressed netCDF file, the
+    dataset of `cloud_dataset()`; `comment` is stored as the file's `comment`
+    attribute. Read it back with `read_cloud_field()`. Returns the dataset."""
+    ds = cloud_dataset(optics, crop, pad_top)
+    ds.attrs["comment"] = " ".join(comment.split())
+    ds["ext"].attrs["units"] = "km-1"
+    ds["reff"].attrs["units"] = "um"
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ds.to_netcdf(
+        path,
+        engine=NETCDF_ENGINE,
+        encoding={"ext": NETCDF_FIELD_ENCODING, "reff": NETCDF_FIELD_ENCODING},
+    )
+    return ds
+
+
+def read_cloud_field(path: str | Path):
+    """The dense cloud dataset `Cloud3D(ds=...)` takes, from a cloud file of
+    either format: a netCDF file of `write_cloud_netcdf()` (a name ending in
+    NETCDF_SUFFIX), or a text file in the format of `cumulus.dat`, read by
+    SMART-G's `read_i3rc_cloud()`."""
+    path = Path(path)
+    if path.suffix.lower() != NETCDF_SUFFIX:
+        from smartg.atmosphere import read_i3rc_cloud
+
+        return read_i3rc_cloud(path)
+
+    import xarray as xr
+
+    with xr.open_dataset(path, engine=NETCDF_ENGINE) as ds:
+        ds = ds.load()  # read it all, so the file is closed on return
+    for name in ("ext", "reff"):
+        ds[name] = ds[name].astype(np.float64)  # stored as float32
+    ds.attrs["source"] = str(path)
+    return ds
 
 
 def verify_cumulus_file(cf: CumulusFile) -> dict[str, float]:

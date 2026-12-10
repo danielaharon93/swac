@@ -140,7 +140,7 @@ DEFAULT_NOISE_PARAMS = pointing_noise.PRESETS[pointing_noise.DEFAULT_PRESET]
 
 # The 3D cloud: SMART-G's bundled cumulus.dat (the original behaviour), or a
 # cloud built from a BOMEX droplet-spectrum dataset (see cloud_microphysics.py
-# and cumulus_file.py). The BOMEX cloud is written once to a cumulus.dat-format
+# and cumulus_file.py). The BOMEX cloud is written once to a compressed netCDF
 # file in GENERATED_CLOUD_DIR and reused while the dataset and the settings
 # that shape it (extinction method, crop) stay the same.
 # "none" is no cloud at all: the clear-sky scene of an atmosphere over the sea or the
@@ -151,7 +151,7 @@ CLOUD_BOMEX = "bomex"
 CLOUD_NONE = "none"
 CLOUD_SOURCES = (CLOUD_BUNDLED, CLOUD_BOMEX, CLOUD_NONE)
 GENERATED_CLOUD_DIR = paths.user_dir() / "generated_clouds"
-GENERATED_CLOUD_VERSION = 1  # bump when the generated file's content changes
+GENERATED_CLOUD_VERSION = 2  # bump when the generated file's content changes (2: netCDF, was text)
 EXTINCTION_METHODS = (cloud_microphysics.EXTINCTION_Q2, cloud_microphysics.EXTINCTION_MIE)
 # Scattering phase function of the cloud droplets: the Mie phase functions of
 # SMART-G's water-cloud table (the original behaviour), or Henyey-Greenstein
@@ -852,18 +852,19 @@ def build_ocean(surface: str, wind_speed_ms: float, environment: Environment | N
 
 @dataclass(frozen=True)
 class CloudSource:
-    """The 3D cloud a render uses: a cumulus.dat-format file, and the droplet
-    phase function ("mie": SMART-G's water-cloud table, or "hg":
+    """The 3D cloud a render uses: a cloud file (a netCDF file built from BOMEX,
+    or a text file in the format of cumulus.dat; see cumulus_file.read_cloud_field()),
+    and the droplet phase function ("mie": SMART-G's water-cloud table, or "hg":
     Henyey-Greenstein with asymmetry parameter `g`)."""
 
-    dat_path: Path
+    path: Path
     phase_function: str = cloud_microphysics.PHASE_MIE
     g: float = DEFAULT_HG_G
 
     @property
     def center_height_km(self) -> float:
         """Height of the middle of the cloud layers, which the satellites aim at."""
-        return base.cloud_field_center_height_km(self.dat_path)
+        return base.cloud_field_center_height_km(self.path)
 
 
 def bundled_cloud(
@@ -879,9 +880,10 @@ def bomex_cloud_file(
     crop_cells: int = 0,
     on_status: Callable[[str], None] | None = None,
 ) -> Path:
-    """The cumulus.dat-format file for a BOMEX dataset, created in
-    GENERATED_CLOUD_DIR if it is not there yet (a full dataset takes about
-    half a minute) and reused after that. The file name carries a hash of the
+    """The cloud file for a BOMEX dataset, a compressed netCDF file (see
+    cumulus_file.write_cloud_netcdf()) created in GENERATED_CLOUD_DIR if it is
+    not there yet (a full dataset takes about half a minute) and reused after
+    that. The file name carries a hash of the
     dataset (path, size, modification time) and of the settings that shape the
     cloud: the extinction method and the crop. `crop_cells` > 0 crops a square
     of that many cells around the column with the largest optical depth, 0
@@ -897,9 +899,11 @@ def bomex_cloud_file(
         f"{GENERATED_CLOUD_VERSION}".encode()
     ).hexdigest()[:10]
     crop_label = f"crop{crop_cells}" if crop_cells else "full"
-    dat_path = GENERATED_CLOUD_DIR / f"{netcdf_path.stem}_{extinction}_{crop_label}_{key}.dat"
-    if dat_path.exists():
-        return dat_path
+    cloud_path = GENERATED_CLOUD_DIR / (
+        f"{netcdf_path.stem}_{extinction}_{crop_label}_{key}{cumulus_file.NETCDF_SUFFIX}"
+    )
+    if cloud_path.exists():
+        return cloud_path
 
     if on_status:
         on_status(f"Building the cloud file from {netcdf_path.name} (takes a while the first time)...")
@@ -913,10 +917,10 @@ def bomex_cloud_file(
     )
     # Write under a temporary name so that a failed run leaves no half-written
     # file for the next one to reuse.
-    partial = dat_path.with_name(dat_path.name + ".partial")
-    cumulus_file.build_cumulus_file(optics, partial, crop, comment)
-    partial.replace(dat_path)
-    return dat_path
+    partial = cloud_path.with_name(cloud_path.name + ".partial")
+    cumulus_file.write_cloud_netcdf(optics, partial, crop, comment)
+    partial.replace(cloud_path)
+    return cloud_path
 
 
 def resolve_cloud(
@@ -928,10 +932,10 @@ def resolve_cloud(
         return None
     if config.cloud_source == CLOUD_BUNDLED:
         return bundled_cloud(config.phase_function, config.hg_g)
-    dat_path = bomex_cloud_file(
+    cloud_path = bomex_cloud_file(
         config.bomex_netcdf, config.extinction_method, config.bomex_crop_cells, on_status
     )
-    return CloudSource(dat_path, config.phase_function, config.hg_g)
+    return CloudSource(cloud_path, config.phase_function, config.hg_g)
 
 
 def build_scene_3d(
@@ -960,18 +964,20 @@ def build_scene_3d(
     `water` (None unless the environment asks for a water body); `wavelength` is
     `spectrum.run_wavelength`: the array of wavelengths, or the REPTRAN bands, to
     pass to SMART-G."""
-    from smartg.atmosphere import Atm3D, Cloud3D, read_i3rc_cloud
+    from smartg.atmosphere import Atm3D, Cloud3D
     from smartg.grid3d import Grid3D
+
+    from swac.clouds import cumulus_file
 
     cloud = cloud or bundled_cloud()
     spectrum = spectrum or make_spectrum()
-    if not cloud.dat_path.exists():
+    if not cloud.path.exists():
         raise FileNotFoundError(
-            f"{cloud.dat_path} not found; the bundled cumulus.dat is downloaded with "
+            f"{cloud.path} not found; the bundled cumulus.dat is downloaded with "
             "base.ensure_smartg_auxdata(data_type='IPRT')."
         )
 
-    field = read_i3rc_cloud(cloud.dat_path)
+    field = cumulus_file.read_cloud_field(cloud.path)
     phase = (
         cloud_microphysics.henyey_greenstein_phase(cloud.g)
         if cloud.phase_function == cloud_microphysics.PHASE_HG
@@ -1879,7 +1885,7 @@ class PlaygroundSimulation:
         the config asks for (building the BOMEX cloud file first if needed),
         read once. Returns one dict per (resolution, view): `resolution`,
         `width_px`, `height_px`, `label`, `vza_deg` and `stats`."""
-        from smartg.atmosphere import read_i3rc_cloud
+        from swac.clouds import cumulus_file
 
         config.validate()
         resolutions = resolutions or [config.resolution]
@@ -1889,7 +1895,7 @@ class PlaygroundSimulation:
         cloud = resolve_cloud(config, on_status)
         if cloud is None:
             raise ValueError("there is no cloud (clear sky): no voxels to count")
-        field = read_i3rc_cloud(cloud.dat_path)
+        field = cumulus_file.read_cloud_field(cloud.path)
         cloudy = field["ext"].values > 0
         height_km = cloud.center_height_km
 
