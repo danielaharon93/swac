@@ -153,10 +153,16 @@ CLOUD_SOURCES = (CLOUD_BUNDLED, CLOUD_BOMEX, CLOUD_NONE)
 GENERATED_CLOUD_DIR = paths.user_dir() / "generated_clouds"
 GENERATED_CLOUD_VERSION = 2  # bump when the generated file's content changes (2: netCDF, was text)
 # The cloud cache's size limit, off by default: with a limit, building a cloud file removes the cloud files
-# used least recently until the cache fits (see prune_cloud_cache()). `swac simulate --cloud-cache-limit` sets
-# GENERATED_CLOUD_LIMIT_BYTES; without it, the environment variable is read (e.g. "2GB"), which the GUI uses too.
+# used least recently until the cache fits (see prune_cloud_cache()). Where it comes from, first found first:
+# GENERATED_CLOUD_LIMIT_BYTES (set by `swac simulate --cloud-cache-limit`, or by the playground's Memory tab
+# while it runs; NO_CLOUD_CACHE_LIMIT there means "no limit"), the environment variable (e.g. "2GB"), and the
+# limit saved on this computer by the Memory tab (USER_SETTINGS_PATH).
 GENERATED_CLOUD_LIMIT_BYTES: int | None = None
+NO_CLOUD_CACHE_LIMIT = 0
 CLOUD_CACHE_LIMIT_ENV = "SWAC_CLOUD_CACHE_LIMIT"
+# This computer's own SWaC settings (not a scenario's: a scenario travels to the server, these do not).
+USER_SETTINGS_PATH = paths.user_dir() / "settings.json"
+CLOUD_CACHE_LIMIT_SETTING = "cloud_cache_limit"
 # A cloud file used this recently is not removed: another SWaC run sharing the cache may be about to read it.
 CLOUD_CACHE_RECENT_USE_S = 60.0
 # Only files named as bomex_cloud_file() names them are ever removed (never other files in a --cloud-cache
@@ -962,18 +968,60 @@ def format_size(size: int) -> str:
     return f"{size} B"
 
 
+def load_user_settings() -> dict:
+    """This computer's SWaC settings (USER_SETTINGS_PATH); {} when there are none or the file is unreadable."""
+    try:
+        data = json.loads(USER_SETTINGS_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_user_setting(name: str, value) -> None:
+    """Store one of this computer's SWaC settings; None removes it."""
+    data = load_user_settings()
+    if value is None:
+        data.pop(name, None)
+    else:
+        data[name] = value
+    USER_SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    USER_SETTINGS_PATH.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def saved_cloud_cache_limit_bytes() -> int | None:
+    """The cloud cache limit saved on this computer (the playground's Memory tab); None when there is none or
+    it is not a size."""
+    text = load_user_settings().get(CLOUD_CACHE_LIMIT_SETTING)
+    try:
+        return parse_size(text) if isinstance(text, str) and text.strip() else None
+    except ValueError:
+        return None
+
+
+def save_cloud_cache_limit(limit_bytes: int | None) -> None:
+    """Save the cloud cache limit on this computer (None: no limit), as a size such as "2GB"."""
+    text = None if limit_bytes is None else f"{limit_bytes / _SIZE_UNITS['GB']:.6g}GB"
+    save_user_setting(CLOUD_CACHE_LIMIT_SETTING, text)
+
+
 def cloud_cache_limit_bytes() -> int | None:
-    """The cloud cache's size limit: GENERATED_CLOUD_LIMIT_BYTES when set, otherwise the environment variable
-    CLOUD_CACHE_LIMIT_ENV; None (no limit, the default) when neither is."""
+    """The cloud cache's size limit in bytes, None for no limit (the default): GENERATED_CLOUD_LIMIT_BYTES
+    when set (NO_CLOUD_CACHE_LIMIT: no limit), otherwise the environment variable CLOUD_CACHE_LIMIT_ENV,
+    otherwise the limit saved on this computer (saved_cloud_cache_limit_bytes())."""
     if GENERATED_CLOUD_LIMIT_BYTES is not None:
-        return GENERATED_CLOUD_LIMIT_BYTES
+        return None if GENERATED_CLOUD_LIMIT_BYTES == NO_CLOUD_CACHE_LIMIT else GENERATED_CLOUD_LIMIT_BYTES
     text = os.environ.get(CLOUD_CACHE_LIMIT_ENV, "").strip()
     if not text:
-        return None
+        return saved_cloud_cache_limit_bytes()
     try:
         return parse_size(text)
     except ValueError as exc:
         raise ValueError(f"${CLOUD_CACHE_LIMIT_ENV}: {exc}") from None
+
+
+def cloud_cache_file_count() -> int:
+    """The number of cloud files in GENERATED_CLOUD_DIR."""
+    return len(_cloud_cache_files())
 
 
 def cloud_cache_size_bytes() -> int:
@@ -1002,12 +1050,14 @@ def prune_cloud_cache(
     keep: Path | None = None,
     limit_bytes: int | None = None,
     on_status: Callable[[str], None] | None = None,
+    protect_recent: bool = True,
 ) -> list[Path]:
     """Remove the cloud files used least recently from GENERATED_CLOUD_DIR until the cache is no larger
-    than `limit_bytes` (default: cloud_cache_limit_bytes(); nothing is removed without a limit). Never
-    removes `keep` (the file just built), a file used in the last CLOUD_CACHE_RECENT_USE_S seconds (another
-    run may be about to read it), or a file that cannot be removed (open in another program); the cache may
-    stay over the limit because of them, which is reported. Returns the files removed."""
+    than `limit_bytes` (default: cloud_cache_limit_bytes(); nothing is removed without a limit; 0 empties
+    the cache). Never removes `keep` (the file just built), a file used in the last CLOUD_CACHE_RECENT_USE_S
+    seconds unless `protect_recent` is False (another run may be about to read it), or a file that cannot be
+    removed (open in another program); the cache may stay over the limit because of them, which is
+    reported. Returns the files removed."""
     limit = cloud_cache_limit_bytes() if limit_bytes is None else limit_bytes
     if limit is None:
         return []
@@ -1018,7 +1068,7 @@ def prune_cloud_cache(
     for path, size, last_use in files:
         if total <= limit:
             break
-        if (keep is not None and path == keep) or last_use > recent:
+        if (keep is not None and path == keep) or (protect_recent and last_use > recent):
             continue
         try:
             path.unlink()
@@ -1035,7 +1085,7 @@ def prune_cloud_cache(
                   f"used least recently ({format_size(freed)}).")
     if on_status and total > limit:
         on_status(f"The cloud cache ({format_size(total)}) stays over its limit ({format_size(limit)}): the "
-                  "files left are in use or were used in the last minute.")
+                  "files left are in use" + (" or were used in the last minute." if protect_recent else "."))
     return removed
 
 

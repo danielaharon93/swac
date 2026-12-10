@@ -51,9 +51,11 @@ another folder), a few MB for a full 512×512 field. Building it takes about 40 
 once for each BOMEX file, extinction method and crop, and reused after that. The folder can be emptied at any
 time: the files are built again when needed.
 
-The cache has no size limit unless you set one. `--cloud-cache-limit 2GB` (or the environment variable
-`SWAC_CLOUD_CACHE_LIMIT=2GB`, which the playground uses too) keeps it under 2 GB: each time a cloud file is
-built and the cache is over the limit, the cloud files used least recently are removed. A run is not affected
+The cache has no size limit unless you set one: on the playground's Memory tab (saved on this computer in
+`~/.swac/settings.json`, and used by `swac simulate` here too), with the environment variable
+`SWAC_CLOUD_CACHE_LIMIT=2GB`, or for one run with `--cloud-cache-limit 2GB`; the option goes before the variable,
+and the variable before the saved limit. With a limit, each time a cloud file is built and the cache is over
+the limit, the cloud files used least recently are removed. A run is not affected
 when its earlier clouds' files are removed: they are only built again if you render those clouds again. Only
 SWaC's cloud files are ever removed, never other files in the folder. A file used in the last minute is kept,
 since another SWaC run sharing the cache may be about to read it. With `--clouds-only`, which builds the cloud

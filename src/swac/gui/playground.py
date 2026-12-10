@@ -58,16 +58,18 @@ Run: swac playground [scenario.json]
 satellite geometry restored)
 """
 
+import os
+import textwrap
 from pathlib import Path
 
 import numpy as np
 from mayavi.core.ui.api import MayaviScene, MlabSceneModel, SceneEditor
-from pyface.api import GUI, OK, FileDialog
+from pyface.api import GUI, OK, YES, FileDialog, confirm
 from skyfield.api import load
 from traits.api import Bool, Button, Enum, Float, HasTraits, Instance, Int, List, Range, Str, observe
 from traitsui.api import CheckListEditor, EnumEditor, HGroup, Item, ListStrEditor, Tabbed, VGroup, View
 
-from swac import base, pointing_noise
+from swac import base, core, pointing_noise
 from swac.gui import earth
 from swac.processing.settings import (
     CLOUDCT_G_EFF,
@@ -153,6 +155,13 @@ CONTROLS_WINDOW_POSITION = (0, 30)
 CONTROLS_WINDOW_WIDTH = 740
 SCENE_WINDOW_POSITION = (760, 30)
 SCENE_WINDOW_SIZE = (900, 700)
+
+# The Memory tab's cloud cache limit, in GB (powers of 1024, as swac.core.parse_size()).
+GB = 1024**3
+CACHE_LIMIT_MIN_GB = 0.01
+CACHE_LIMIT_MAX_GB = 100000.0
+CACHE_LIMIT_DEFAULT_GB = 2.0
+CACHE_NOTE_WIDTH = 95  # characters per line of the tab's note
 
 
 class SmartgPlayground(HasTraits):
@@ -314,6 +323,18 @@ class SmartgPlayground(HasTraits):
     commands_text = Str()
     scenario_name = Str("scenario.json")  # the last saved files' names, for the commands shown
     processing_name = Str("processing.json")
+
+    # The Memory tab: the cloud cache, the cloud files built from BOMEX (see swac.core.prune_cloud_cache()). Its
+    # size limit belongs to this computer, not to the scenario: it is saved in ~/.swac/settings.json, and
+    # swac simulate on this computer uses it too.
+    cache_folder_text = Str()
+    cache_usage_text = Str()
+    cache_limit_enabled = Bool(False)
+    cache_limit_gb = Range(CACHE_LIMIT_MIN_GB, CACHE_LIMIT_MAX_GB, CACHE_LIMIT_DEFAULT_GB, mode="text")
+    cache_limit_note = Str()
+    cache_refresh_button = Button("Refresh")
+    cache_apply_button = Button("Apply the limit now")
+    cache_clear_button = Button("Empty the cache...")
 
     render_button = Button("Render")
     estimate_voxels_button = Button("Voxels per pixel")
@@ -718,6 +739,43 @@ class SmartgPlayground(HasTraits):
                 Item("commands_text", show_label=False, style="readonly"),
                 label="Scenario",
             ),
+            VGroup(
+                VGroup(
+                    Item("cache_folder_text", label="Folder", style="readonly"),
+                    HGroup(
+                        Item("cache_usage_text", label="Holds", style="readonly", springy=True),
+                        Item("cache_refresh_button", show_label=False),
+                    ),
+                    label="Cloud cache: the cloud files built from BOMEX, reused by later renders",
+                    show_border=True,
+                ),
+                VGroup(
+                    Item(
+                        "cache_limit_enabled",
+                        label="Limit the cache size",
+                        tooltip="When a new cloud file makes the cache larger than the limit, the cloud files "
+                                "used least recently are removed",
+                    ),
+                    Item("cache_limit_gb", label="Limit (GB)", enabled_when="cache_limit_enabled"),
+                    Item("cache_limit_note", show_label=False, style="readonly"),
+                    label="Size limit (this computer's setting, not the scenario's)",
+                    show_border=True,
+                ),
+                HGroup(
+                    Item(
+                        "cache_apply_button",
+                        show_label=False,
+                        enabled_when="cache_limit_enabled",
+                        tooltip="Remove the cloud files used least recently now, until the cache fits the limit",
+                    ),
+                    Item(
+                        "cache_clear_button",
+                        show_label=False,
+                        tooltip="Remove every cloud file; each is built again when a cloud is rendered again",
+                    ),
+                ),
+                label="Memory",
+            ),
           ),
             # always visible, whichever tab is open
             HGroup(
@@ -765,12 +823,14 @@ class SmartgPlayground(HasTraits):
         self._sun_arrow = None
 
         self._applying_preset = False
+        self._loading_cache_limit = False
         if config is not None:
             self._apply_config(config)
         self._recompute_point_a()
         self._update_noise_budget()
         self._update_bomex_found()
         self._update_commands()
+        self._load_cache_limit()
 
     @observe("scene.activated")
     def _setup_scene(self, event=None) -> None:
@@ -1386,6 +1446,97 @@ class SmartgPlayground(HasTraits):
             )
         )
 
+    # ---- the Memory tab
+    def _load_cache_limit(self) -> None:
+        """Show the cloud cache limit in force on this computer (swac.core.cloud_cache_limit_bytes()), without
+        saving it again."""
+        env_text = os.environ.get(core.CLOUD_CACHE_LIMIT_ENV, "").strip()
+        try:
+            limit = core.cloud_cache_limit_bytes()
+            env_error = ""
+        except ValueError as exc:  # a bad environment variable: show it, start from the saved limit
+            limit = core.saved_cloud_cache_limit_bytes()
+            env_error = f" It is not a size ({exc}), so it is ignored here."
+        self._loading_cache_limit = True
+        try:
+            self.cache_limit_enabled = limit is not None
+            if limit is not None:
+                self.cache_limit_gb = min(max(round(limit / GB, 3), CACHE_LIMIT_MIN_GB), CACHE_LIMIT_MAX_GB)
+        finally:
+            self._loading_cache_limit = False
+        paragraphs = [
+            "When a new cloud file makes the cache larger than the limit, the cloud files used least recently "
+            "are removed; they are built again if their clouds are rendered again.",
+            f"Saved on this computer ({core.USER_SETTINGS_PATH}), not in the scenario. swac simulate on this "
+            "computer uses it too, unless its --cloud-cache-limit option is given.",
+        ]
+        if env_text:
+            paragraphs.append(
+                f"The environment variable {core.CLOUD_CACHE_LIMIT_ENV} is set ({env_text}): it was this tab's "
+                "starting value, and swac simulate uses it before the limit saved here." + env_error
+            )
+        # a read-only text does not wrap: break the lines here, or the window grows to fit the longest
+        self.cache_limit_note = "\n".join(
+            textwrap.fill(p, CACHE_NOTE_WIDTH, break_long_words=False, break_on_hyphens=False) for p in paragraphs
+        )
+        self._update_cache_info()
+
+    @observe(["cache_limit_enabled", "cache_limit_gb"])
+    def _cache_limit_changed(self, event) -> None:
+        if self._loading_cache_limit:
+            return
+        limit = int(self.cache_limit_gb * GB) if self.cache_limit_enabled else None
+        # this window's choice applies to its renders whatever the environment says
+        core.GENERATED_CLOUD_LIMIT_BYTES = core.NO_CLOUD_CACHE_LIMIT if limit is None else limit
+        try:
+            core.save_cloud_cache_limit(limit)
+        except OSError as exc:
+            self.status_text = f"Could not save the cloud cache limit: {exc}"
+        self._update_cache_info()
+
+    def _current_cache_limit(self) -> int | None:
+        try:
+            return core.cloud_cache_limit_bytes()
+        except ValueError:
+            return None
+
+    def _update_cache_info(self) -> None:
+        self.cache_folder_text = str(core.GENERATED_CLOUD_DIR)
+        size = core.cloud_cache_size_bytes()
+        limit = self._current_cache_limit()
+        self.cache_usage_text = f"{core.cloud_cache_file_count()} cloud file(s), {core.format_size(size)}" + (
+            f" (limit {core.format_size(limit)})" if limit is not None else " (no limit)"
+        )
+
+    def _cache_refresh_button_fired(self) -> None:
+        self._update_cache_info()
+
+    def _cache_apply_button_fired(self) -> None:
+        limit = self._current_cache_limit()
+        if limit is None:
+            self.status_text = "There is no cloud cache limit to apply."
+            return
+        removed = core.prune_cloud_cache(on_status=self._show_status)
+        if not removed and core.cloud_cache_size_bytes() <= limit:
+            self.status_text = f"The cloud cache is within its limit ({core.format_size(limit)}): nothing removed."
+        self._update_cache_info()
+
+    def _cache_clear_button_fired(self) -> None:
+        count = core.cloud_cache_file_count()
+        if count == 0:
+            self.status_text = "The cloud cache is already empty."
+            return
+        size = core.format_size(core.cloud_cache_size_bytes())
+        if confirm(None, f"Remove the {count} cloud file(s) ({size}) in {core.GENERATED_CLOUD_DIR}?\n"
+                         "Each is built again when its cloud is rendered again.", title="Empty the cloud cache") != YES:
+            return
+        removed = core.prune_cloud_cache(limit_bytes=0, protect_recent=False)
+        left = core.cloud_cache_file_count()
+        self.status_text = f"Removed {len(removed)} cloud file(s) from the cloud cache." + (
+            f" {left} could not be removed (open in another program)." if left else ""
+        )
+        self._update_cache_info()
+
     def _estimate_voxels_button_fired(self) -> None:
         if self.mode == FORMATION_MODE and not self.satellites_to_render:
             self.status_text = "Select at least one satellite first."
@@ -1401,6 +1552,7 @@ class SmartgPlayground(HasTraits):
             # the full report goes to the terminal, where it is easy to read and copy.
             self.status_text = summary + "\n(details in the terminal)"
         print(details, flush=True)
+        self._update_cache_info()  # it may have built a cloud file
 
     def _render_button_fired(self) -> None:
         if self.mode == FORMATION_MODE and not self.satellites_to_render:
@@ -1413,6 +1565,7 @@ class SmartgPlayground(HasTraits):
         except Exception as exc:  # a GPU/auxdata/SMART-G failure shouldn't crash the GUI
             self.status_text = f"Render failed: {exc}"
         self._update_noise_budget()
+        self._update_cache_info()  # it may have built a cloud file
 
 
 def run_playground(config_path: Path | None = None) -> None:

@@ -86,13 +86,13 @@
   <li><span class="t">2&ensp;Quick start: your first scenario</span><span class="dots"></span><span class="pg" data-ch="2">4</span></li>
   <li><span class="t">3&ensp;The playground</span><span class="dots"></span><span class="pg" data-ch="3">5</span></li>
   <li class="s"><span class="t">The scene window &middot; the settings window &middot; the buttons that are always visible</span></li>
-  <li class="s"><span class="t">The tabs: View, Image, Cloud sea, Atmosphere, Pointing, Process values, Process image, Scenario</span></li>
+  <li class="s"><span class="t">The tabs: View, Image, Cloud sea, Atmosphere, Pointing, Process values, Process image, Scenario, Memory</span></li>
   <li class="s"><span class="t">What Render writes</span></li>
   <li><span class="t">4&ensp;The processing window</span><span class="dots"></span><span class="pg" data-ch="4">13</span></li>
   <li class="s"><span class="t">Opening a result &middot; the six groups of settings &middot; saving &middot; Process many</span></li>
-  <li><span class="t">5&ensp;Recipes</span><span class="dots"></span><span class="pg" data-ch="5">16</span></li>
-  <li><span class="t">6&ensp;When something goes wrong</span><span class="dots"></span><span class="pg" data-ch="6">17</span></li>
-  <li><span class="t">7&ensp;Reference: files and names</span><span class="dots"></span><span class="pg" data-ch="7">18</span></li>
+  <li><span class="t">5&ensp;Recipes</span><span class="dots"></span><span class="pg" data-ch="5">17</span></li>
+  <li><span class="t">6&ensp;When something goes wrong</span><span class="dots"></span><span class="pg" data-ch="6">18</span></li>
+  <li><span class="t">7&ensp;Reference: files and names</span><span class="dots"></span><span class="pg" data-ch="7">19</span></li>
 </ul>
 
 <div class="note" style="margin-top:18pt">
@@ -236,7 +236,7 @@ swac process-gui result.npy     # ... with a raw result already open</pre>
 <p>Whatever tab is open, the bottom of the settings window shows these.</p>
 <table class="free">
   <tr><td>Voxels per pixel</td><td>Estimates, <em>without rendering</em>, how many voxels one pixel's footprint covers at the chosen resolution, and how many voxels neighbouring pixels share. If pixels are much smaller than the voxels, neighbours see the same voxels and a lower resolution loses nothing. The short answer appears in the status line (one line per view); the full report is printed in the terminal where you started the playground. It needs a cloud: with <span class="b">Cloud</span> set to <b>none</b> it says there is no cloud.</td></tr>
-  <tr><td>Render</td><td>Runs SMART-G <em>on this computer</em> for the scenario as it is now, using the <em>preview cloud</em> (when you chose several BOMEX clouds). It needs SMART-G and an NVIDIA GPU. If it fails (no GPU, no SMART-G, missing data) the window stays open and the status line says <b>Render failed</b> and why. See &sect;3.12 for what it writes.</td></tr>
+  <tr><td>Render</td><td>Runs SMART-G <em>on this computer</em> for the scenario as it is now, using the <em>preview cloud</em> (when you chose several BOMEX clouds). It needs SMART-G and an NVIDIA GPU. If it fails (no GPU, no SMART-G, missing data) the window stays open and the status line says <b>Render failed</b> and why. See &sect;3.13 for what it writes.</td></tr>
   <tr><td>Status line</td><td>Messages and results: what was switched, what was saved, statistics of a render, errors.</td></tr>
 </table>
 
@@ -329,7 +329,7 @@ swac process-gui result.npy     # ... with a raw result already open</pre>
 
 <div class="note"><span class="label">The cloud cache</span>
 <p>The first <span class="b">Render</span> on a BOMEX cloud builds its <em>cloud file</em>: the cloud's optical parameters, computed from the droplet spectrum. It takes about 40 s for a whole field. The file (a few MB, netCDF) is kept in <code>~/.swac/generated_clouds</code> and reused while the file, <span class="b">Extinction</span> and <span class="b">Crop</span> stay the same, so later renders start at once. <code>swac simulate</code> uses the same cache.</p>
-<p>The cache has no size limit unless you set one. To set one, set the environment variable <code>SWAC_CLOUD_CACHE_LIMIT</code> (for example <code>2GB</code>) before starting the playground; for <code>swac simulate</code>, the option <code>--cloud-cache-limit 2GB</code> does the same. When a new cloud file makes the cache larger than the limit, the cloud files used least recently are removed. They are built again if you render those clouds again. Only SWaC's cloud files are removed, and never one used in the last minute.</p></div>
+<p>The cache has no size limit unless you set one, on the <span class="b">Memory</span> tab (&sect;3.11). When a new cloud file makes the cache larger than the limit, the cloud files used least recently are removed. They are built again if you render those clouds again.</p></div>
 
 <h3>The sea</h3>
 <p>Shown when <span class="b">Surface</span> (Image tab) is <b>ocean</b>.</p>
@@ -391,10 +391,22 @@ swac process-gui result.npy     # ... with a raw result already open</pre>
   <tr><td>Commands</td><td>The two commands to run on the server, with your file names filled in.</td></tr>
 </table>
 
-<h2>3.11&ensp;A scenario on another operating system</h2>
+<h2>3.11&ensp;Tab: Memory</h2>
+<p>The cloud cache: the cloud files built from BOMEX (see <em>The cloud cache</em> in &sect;3.5). Its size limit is a setting of <em>this computer</em>, not of the scenario: it is saved in <code>~/.swac/settings.json</code>, not in <code>scenario.json</code>, and <code>swac simulate</code> on this computer uses it too.</p>
+<table>
+  <tr><th>Control</th><th>What it does</th></tr>
+  <tr><td>Folder, Holds</td><td>Where the cloud files are, and how many there are and their size. <span class="b">Refresh</span> reads the folder again; Render and Voxels per pixel refresh it too.</td></tr>
+  <tr><td>Limit the cache size</td><td>[off] Ticked, the cache is kept under <span class="b">Limit (GB)</span>: when a new cloud file makes it larger, the cloud files used least recently are removed. They are built again if their clouds are rendered again. Saved at once, so it stays set the next time the playground opens.</td></tr>
+  <tr><td>Limit (GB)</td><td>[0.01&ndash;100000, starts at 2] The size limit.</td></tr>
+  <tr><td>Apply the limit now</td><td>Removes the cloud files used least recently now, until the cache fits the limit (otherwise that happens when the next cloud file is built).</td></tr>
+  <tr><td>Empty the cache&hellip;</td><td>Removes every cloud file, after asking.</td></tr>
+</table>
+<p>Only SWaC's cloud files are ever removed, and the limit never removes one used in the last minute (another run may be about to read it). If the environment variable <code>SWAC_CLOUD_CACHE_LIMIT</code> is set, the tab starts from its value and says so; <code>swac simulate</code> then uses it before the saved limit, and its option <code>--cloud-cache-limit</code> goes before both.</p>
+
+<h2>3.12&ensp;A scenario on another operating system</h2>
 <p>A scenario saved on Windows can be used on Linux. Folder and file paths in it are stored with forward slashes, and older files with backslashes are converted when loaded. A Windows drive path (such as <code>W:/data</code>) cannot exist on a Linux server; give the server's own folder with <code>--bomex-dir</code>.</p>
 
-<h2>3.12&ensp;What Render writes</h2>
+<h2>3.13&ensp;What Render writes</h2>
 <p>Pictures and data go to a folder called <code>playground_images</code> in the folder where you started the playground.</p>
 <table class="free">
   <tr><th>File</th><th>What it is</th></tr>
@@ -587,7 +599,7 @@ swac process-gui result.npy     # ... with a raw result already open</pre>
   <tr><td><code>runs/&lt;run&gt;/&hellip;</code></td><td><code>swac simulate</code></td><td>the processing window; <code>swac process</code></td></tr>
   <tr><td><code>processed/&lt;run&gt;/&hellip;</code></td><td>the processing window (Process many) or <code>swac process</code></td><td>you</td></tr>
   <tr><td><code>playground_images/</code></td><td>the playground's <span class="b">Render</span></td><td>the processing window</td></tr>
-  <tr><td><code>~/.swac/</code></td><td>SWaC</td><td>the cache: orbital elements, Earth picture, cloud files built from BOMEX (in <code>generated_clouds</code>; no size limit unless <code>SWAC_CLOUD_CACHE_LIMIT</code> or <code>--cloud-cache-limit</code> sets one), SMART-G's data</td></tr>
+  <tr><td><code>~/.swac/</code></td><td>SWaC</td><td>the cache: orbital elements, Earth picture, cloud files built from BOMEX (in <code>generated_clouds</code>; no size limit unless the Memory tab, <code>SWAC_CLOUD_CACHE_LIMIT</code> or <code>--cloud-cache-limit</code> sets one), SMART-G's data; <code>settings.json</code>, this computer's settings (the Memory tab's limit)</td></tr>
 </table>
 
 <h2>The commands</h2>
