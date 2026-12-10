@@ -44,7 +44,8 @@ def _simulate(args) -> int:
     from swac.simulate import simulate
 
     return simulate(args.scenario, output=args.output, bomex_dir=args.bomex_dir, cloud_cache=args.cloud_cache,
-                    clouds_only=args.clouds_only, overwrite=args.overwrite)
+                    cloud_cache_limit=args.cloud_cache_limit, clouds_only=args.clouds_only,
+                    overwrite=args.overwrite)
 
 
 def _process(args) -> int:
@@ -107,6 +108,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--output", type=Path, help="the run folder (default: runs/<the scenario file's name>)")
     p.add_argument("--bomex-dir", type=Path, help="the folder of the BOMEX files on this machine (replaces the scenario's)")
     p.add_argument("--cloud-cache", type=Path, help="where the cloud files built from BOMEX are kept (default: ~/.swac/generated_clouds)")
+    p.add_argument("--cloud-cache-limit", metavar="SIZE",
+                   help="limit the cloud cache to SIZE (e.g. 2GB): when it is full, the cloud files used least "
+                        "recently are removed (default: no limit, or $SWAC_CLOUD_CACHE_LIMIT)")
     p.add_argument("--clouds-only", action="store_true", help="only build the cloud files (no GPU, no render)")
     p.add_argument("--overwrite", action="store_true", help="render again the clouds already done")
     p.set_defaults(run=_simulate)

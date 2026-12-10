@@ -152,6 +152,17 @@ CLOUD_NONE = "none"
 CLOUD_SOURCES = (CLOUD_BUNDLED, CLOUD_BOMEX, CLOUD_NONE)
 GENERATED_CLOUD_DIR = paths.user_dir() / "generated_clouds"
 GENERATED_CLOUD_VERSION = 2  # bump when the generated file's content changes (2: netCDF, was text)
+# The cloud cache's size limit, off by default: with a limit, building a cloud file removes the cloud files
+# used least recently until the cache fits (see prune_cloud_cache()). `swac simulate --cloud-cache-limit` sets
+# GENERATED_CLOUD_LIMIT_BYTES; without it, the environment variable is read (e.g. "2GB"), which the GUI uses too.
+GENERATED_CLOUD_LIMIT_BYTES: int | None = None
+CLOUD_CACHE_LIMIT_ENV = "SWAC_CLOUD_CACHE_LIMIT"
+# A cloud file used this recently is not removed: another SWaC run sharing the cache may be about to read it.
+CLOUD_CACHE_RECENT_USE_S = 60.0
+# Only files named as bomex_cloud_file() names them are ever removed (never other files in a --cloud-cache
+# folder); .dat is the text format of GENERATED_CLOUD_VERSION 1.
+GENERATED_CLOUD_NAME = re.compile(r".+_(q2|mie)_(full|crop\d+)_[0-9a-f]{10}\.(nc|dat)")
+_SIZE_UNITS = {"": 1024**2, "B": 1, "KB": 1024, "MB": 1024**2, "GB": 1024**3, "TB": 1024**4}
 EXTINCTION_METHODS = (cloud_microphysics.EXTINCTION_Q2, cloud_microphysics.EXTINCTION_MIE)
 # Scattering phase function of the cloud droplets: the Mie phase functions of
 # SMART-G's water-cloud table (the original behaviour), or Henyey-Greenstein
@@ -887,7 +898,11 @@ def bomex_cloud_file(
     dataset (path, size, modification time) and of the settings that shape the
     cloud: the extinction method and the crop. `crop_cells` > 0 crops a square
     of that many cells around the column with the largest optical depth, 0
-    keeps the whole field."""
+    keeps the whole field.
+
+    With a cloud cache limit (cloud_cache_limit_bytes()), a reused file is
+    marked as used, and building one removes the files used least recently
+    until the cache fits (prune_cloud_cache())."""
     from swac.clouds import cumulus_file
 
     netcdf_path = Path(netcdf_path).expanduser().resolve()
@@ -903,6 +918,10 @@ def bomex_cloud_file(
         f"{netcdf_path.stem}_{extinction}_{crop_label}_{key}{cumulus_file.NETCDF_SUFFIX}"
     )
     if cloud_path.exists():
+        try:
+            os.utime(cloud_path)  # marks it as used: the cache limit removes the files used least recently
+        except OSError:
+            pass
         return cloud_path
 
     if on_status:
@@ -920,7 +939,104 @@ def bomex_cloud_file(
     partial = cloud_path.with_name(cloud_path.name + ".partial")
     cumulus_file.write_cloud_netcdf(optics, partial, crop, comment)
     partial.replace(cloud_path)
+    prune_cloud_cache(keep=cloud_path, on_status=on_status)
     return cloud_path
+
+
+def parse_size(text: str) -> int:
+    """Bytes in a size such as "500MB", "2GB" or "1.5 GB" (B, KB, MB, GB, TB, in powers of 1024; a plain
+    number is in MB)."""
+    match = re.fullmatch(r"\s*(\d+(?:\.\d*)?|\.\d+)\s*([KMGT]?B)?\s*", text.upper())
+    if not match:
+        raise ValueError(f"{text!r} is not a size: write it like 500MB or 2GB")
+    size = int(float(match.group(1)) * _SIZE_UNITS[match.group(2) or ""])
+    if size <= 0:
+        raise ValueError(f"the cloud cache limit must be more than 0, not {text!r}")
+    return size
+
+
+def format_size(size: int) -> str:
+    for unit in ("TB", "GB", "MB", "KB"):
+        if size >= _SIZE_UNITS[unit]:
+            return f"{size / _SIZE_UNITS[unit]:.1f} {unit}"
+    return f"{size} B"
+
+
+def cloud_cache_limit_bytes() -> int | None:
+    """The cloud cache's size limit: GENERATED_CLOUD_LIMIT_BYTES when set, otherwise the environment variable
+    CLOUD_CACHE_LIMIT_ENV; None (no limit, the default) when neither is."""
+    if GENERATED_CLOUD_LIMIT_BYTES is not None:
+        return GENERATED_CLOUD_LIMIT_BYTES
+    text = os.environ.get(CLOUD_CACHE_LIMIT_ENV, "").strip()
+    if not text:
+        return None
+    try:
+        return parse_size(text)
+    except ValueError as exc:
+        raise ValueError(f"${CLOUD_CACHE_LIMIT_ENV}: {exc}") from None
+
+
+def cloud_cache_size_bytes() -> int:
+    """The size of the cloud files in GENERATED_CLOUD_DIR."""
+    return sum(size for _, size, _ in _cloud_cache_files())
+
+
+def _cloud_cache_files() -> list[tuple[Path, int, float]]:
+    """(path, size, last use) of the cloud files in GENERATED_CLOUD_DIR, the files used least recently first.
+    Only the files bomex_cloud_file() makes (GENERATED_CLOUD_NAME) are listed."""
+    files = []
+    if GENERATED_CLOUD_DIR.is_dir():
+        for path in GENERATED_CLOUD_DIR.iterdir():
+            if not GENERATED_CLOUD_NAME.fullmatch(path.name):
+                continue
+            try:
+                stat = path.stat()
+            except OSError:  # removed meanwhile (another run)
+                continue
+            if path.is_file():
+                files.append((path, stat.st_size, stat.st_mtime))
+    return sorted(files, key=lambda item: item[2])
+
+
+def prune_cloud_cache(
+    keep: Path | None = None,
+    limit_bytes: int | None = None,
+    on_status: Callable[[str], None] | None = None,
+) -> list[Path]:
+    """Remove the cloud files used least recently from GENERATED_CLOUD_DIR until the cache is no larger
+    than `limit_bytes` (default: cloud_cache_limit_bytes(); nothing is removed without a limit). Never
+    removes `keep` (the file just built), a file used in the last CLOUD_CACHE_RECENT_USE_S seconds (another
+    run may be about to read it), or a file that cannot be removed (open in another program); the cache may
+    stay over the limit because of them, which is reported. Returns the files removed."""
+    limit = cloud_cache_limit_bytes() if limit_bytes is None else limit_bytes
+    if limit is None:
+        return []
+    files = _cloud_cache_files()
+    total = sum(size for _, size, _ in files)
+    removed, freed = [], 0
+    recent = datetime.now(timezone.utc).timestamp() - CLOUD_CACHE_RECENT_USE_S
+    for path, size, last_use in files:
+        if total <= limit:
+            break
+        if (keep is not None and path == keep) or last_use > recent:
+            continue
+        try:
+            path.unlink()
+        except FileNotFoundError:  # removed meanwhile (another run)
+            total -= size
+            continue
+        except OSError:  # e.g. open in another program (Windows)
+            continue
+        total -= size
+        freed += size
+        removed.append(path)
+    if on_status and removed:
+        on_status(f"Cloud cache over its limit ({format_size(limit)}): removed {len(removed)} cloud file(s) "
+                  f"used least recently ({format_size(freed)}).")
+    if on_status and total > limit:
+        on_status(f"The cloud cache ({format_size(total)}) stays over its limit ({format_size(limit)}): the "
+                  "files left are in use or were used in the last minute.")
+    return removed
 
 
 def resolve_cloud(

@@ -63,11 +63,20 @@ def simulate(
     output: str | Path | None = None,
     bomex_dir: str | Path | None = None,
     cloud_cache: str | Path | None = None,
+    cloud_cache_limit: str | None = None,
     clouds_only: bool = False,
     overwrite: bool = False,
 ) -> int:
     """Run the scenario; returns 0 when every cloud was done (or skipped for a reason), 1 when one failed,
-    2 when nothing could start (a bad scenario or folder)."""
+    2 when nothing could start (a bad scenario or folder). `cloud_cache_limit` (e.g. "2GB") limits the cloud
+    cache: see core.prune_cloud_cache()."""
+    try:
+        if cloud_cache_limit is not None:
+            core.GENERATED_CLOUD_LIMIT_BYTES = core.parse_size(cloud_cache_limit)
+        limit = core.cloud_cache_limit_bytes()
+    except ValueError as exc:
+        print(f"Cannot run: --cloud-cache-limit {exc}" if cloud_cache_limit is not None else f"Cannot run: {exc}")
+        return 2
     scenario_path = Path(scenario_path).expanduser()
     try:
         config = core.PlaygroundConfig.load(scenario_path, require_dataset=False)
@@ -93,6 +102,10 @@ def simulate(
     if cloud_cache:
         core.GENERATED_CLOUD_DIR = Path(cloud_cache).expanduser()
     core.SAVE_RADIANCE = True
+    if limit is not None:
+        log(f"Cloud cache {core.GENERATED_CLOUD_DIR}: limited to {core.format_size(limit)}, now "
+            f"{core.format_size(core.cloud_cache_size_bytes())}; the cloud files used least recently are removed "
+            "when it is full.")
 
     if config.cloud_source != core.CLOUD_BOMEX:
         if clouds_only:
@@ -110,6 +123,9 @@ def simulate(
         return 2
     log(f"{len(datasets)} BOMEX file(s); extinction {config.extinction_method}, crop {config.bomex_crop_cells or 'none'}, "
         f"phase function {config.phase_function}; {'cloud files only' if clouds_only else 'render ' + config.resolution}")
+    if clouds_only and limit is not None:
+        log(f"Warning: with the cloud cache limit ({core.format_size(limit)}), cloud files built early in this run "
+            "may be removed before it ends, if they do not all fit.")
 
     done, already, skipped, failed = [], [], [], []
     for number, path in enumerate(datasets, 1):
