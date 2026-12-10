@@ -327,6 +327,10 @@ swac process-gui result.npy     # ... with a raw result already open</pre>
 <p>A line under the choice says how many files were found, and how many are not on this computer; that is fine, since they can be on the server. A file without the droplet spectrum is reported, and <code>swac simulate</code> skips it. <span class="b">Preview cloud (Render button)</span> picks which of several clouds Render and <span class="b">Voxels per pixel</span> use here; the simulation on the server renders <em>all</em> of them.</p>
 <p>The scenario stores the <em>folder</em> and the <em>file names</em> separately, so on another computer only the folder has to change (<code>swac simulate scenario.json --bomex-dir /path/to/bomex</code>).</p>
 
+<div class="note"><span class="label">The cloud cache</span>
+<p>The first <span class="b">Render</span> on a BOMEX cloud builds its <em>cloud file</em>: the cloud's optical parameters, computed from the droplet spectrum. It takes about 40 s for a whole field. The file (a few MB, netCDF) is kept in <code>~/.swac/generated_clouds</code> and reused while the file, <span class="b">Extinction</span> and <span class="b">Crop</span> stay the same, so later renders start at once. <code>swac simulate</code> uses the same cache.</p>
+<p>The cache has no size limit unless you set one. To set one, set the environment variable <code>SWAC_CLOUD_CACHE_LIMIT</code> (for example <code>2GB</code>) before starting the playground; for <code>swac simulate</code>, the option <code>--cloud-cache-limit 2GB</code> does the same. When a new cloud file makes the cache larger than the limit, the cloud files used least recently are removed. They are built again if you render those clouds again. Only SWaC's cloud files are removed, and never one used in the last minute.</p></div>
+
 <h3>The sea</h3>
 <p>Shown when <span class="b">Surface</span> (Image tab) is <b>ocean</b>.</p>
 <table>
@@ -583,13 +587,13 @@ swac process-gui result.npy     # ... with a raw result already open</pre>
   <tr><td><code>runs/&lt;run&gt;/&hellip;</code></td><td><code>swac simulate</code></td><td>the processing window; <code>swac process</code></td></tr>
   <tr><td><code>processed/&lt;run&gt;/&hellip;</code></td><td>the processing window (Process many) or <code>swac process</code></td><td>you</td></tr>
   <tr><td><code>playground_images/</code></td><td>the playground's <span class="b">Render</span></td><td>the processing window</td></tr>
-  <tr><td><code>~/.swac/</code></td><td>SWaC</td><td>the cache: orbital elements, Earth picture, cloud files built from BOMEX, SMART-G's data</td></tr>
+  <tr><td><code>~/.swac/</code></td><td>SWaC</td><td>the cache: orbital elements, Earth picture, cloud files built from BOMEX (in <code>generated_clouds</code>; no size limit unless <code>SWAC_CLOUD_CACHE_LIMIT</code> or <code>--cloud-cache-limit</code> sets one), SMART-G's data</td></tr>
 </table>
 
 <h2>The commands</h2>
 <table class="free">
   <tr><td><code>swac playground [scenario.json]</code></td><td>Open the playground.</td></tr>
-  <tr><td><code>swac simulate scenario.json</code></td><td>Simulate every cloud the scenario names. Results go to <code>runs/&lt;the scenario's name&gt;</code>. Options: <code>--output</code>, <code>--bomex-dir</code>, <code>--cloud-cache</code>, <code>--clouds-only</code>, <code>--overwrite</code>.</td></tr>
+  <tr><td><code>swac simulate scenario.json</code></td><td>Simulate every cloud the scenario names. Results go to <code>runs/&lt;the scenario's name&gt;</code>. Options: <code>--output</code>, <code>--bomex-dir</code>, <code>--cloud-cache</code>, <code>--cloud-cache-limit</code>, <code>--clouds-only</code>, <code>--overwrite</code>.</td></tr>
   <tr><td><code>swac process-gui [raw.npy]</code></td><td>Open the processing window.</td></tr>
   <tr><td><code>swac process processing.json --input RUN</code></td><td>Process raw results without a window.</td></tr>
   <tr><td><code>swac auxdata</code></td><td>Download SMART-G's auxiliary data (about 0.5 GB), once.</td></tr>
